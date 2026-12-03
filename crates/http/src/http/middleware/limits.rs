@@ -343,10 +343,30 @@ pub struct EnforceService<S> {
     inner: S,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+use tokio::time::sleep;
+
+#[cfg(not(target_arch = "wasm32"))]
+type Sleep = tokio::time::Sleep;
+
+#[cfg(target_arch = "wasm32")]
+type Sleep = dyn Future<Output = ()> + Send;
+
+#[cfg(target_arch = "wasm32")]
+async fn sleep(mut after: Duration) {
+    // Workers timers take a signed 32-bit number of milliseconds.
+    const LONGEST: Duration = Duration::from_millis(i32::MAX as u64);
+    while after > LONGEST {
+        worker::send::SendFuture::new(worker::Delay::from(LONGEST)).await;
+        after -= LONGEST;
+    }
+    worker::send::SendFuture::new(worker::Delay::from(after)).await;
+}
+
 pub struct EnforceFuture<F> {
     fut: F,
     after: Option<Duration>,
-    sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+    sleep: Option<std::pin::Pin<Box<Sleep>>>,
 }
 
 impl<F> fmt::Debug for EnforceFuture<F> {
@@ -368,7 +388,7 @@ where
             std::task::Poll::Ready(response) => std::task::Poll::Ready(response),
             std::task::Poll::Pending => {
                 if let Some(after) = this.after {
-                    let sleep = this.sleep.get_or_insert_with(|| Box::pin(tokio::time::sleep(after)));
+                    let sleep = this.sleep.get_or_insert_with(|| Box::pin(sleep(after)));
                     if sleep.as_mut().poll(cx).is_ready() {
                         return std::task::Poll::Ready(Ok(Error::new(503, TimedOut { after }).into_response()));
                     }

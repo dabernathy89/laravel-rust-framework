@@ -1,6 +1,8 @@
 //! The items behind `laravel::http`. The `laravel-rust` package re-exports them and documents the module.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod download;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod file;
 pub(crate) mod flash;
 pub(crate) mod html;
@@ -18,7 +20,9 @@ pub mod request_id;
 mod response;
 #[doc(hidden)]
 pub mod response_headers;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod sse;
+#[cfg(not(target_arch = "wasm32"))]
 pub use laravel_client::http::client;
 pub(crate) use laravel_core::http::status;
 mod streamed;
@@ -27,7 +31,9 @@ pub(crate) mod upload;
 
 pub use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::download::Download;
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::file::File;
 pub use self::into_response::IntoResponse;
 pub use self::json::Json;
@@ -47,7 +53,9 @@ pub use self::response::Response;
 pub use self::status::IntoStatusCode;
 pub use self::streamed::{ClientGone, JsonStream, Sender, Streamed};
 pub use self::success::{Created, NoContent};
-pub use self::upload::{PendingStore, UploadedFile};
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::upload::PendingStore;
+pub use self::upload::UploadedFile;
 #[doc(inline)]
 pub use crate::__redirect as redirect;
 /// Turn an async function into middleware.

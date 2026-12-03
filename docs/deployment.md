@@ -12,6 +12,7 @@
 - [Running migrations](#running-migrations)
 - [Queue workers and the scheduler](#queue-workers-and-the-scheduler)
 - [Deploying to Laravel Cloud](#deploying-to-laravel-cloud)
+- [Deploying to a Cloudflare Durable Object](#deploying-to-a-cloudflare-durable-object)
 
 <a name="introduction"></a>
 ## Introduction
@@ -190,3 +191,35 @@ Application logs, scheduled command output, and reported server errors stream to
 Cloud runs your [scheduled tasks](scheduling.md) too, with no cron entry to manage. Enable the **Scheduler** toggle on your environment's App cluster, as Cloud's [scheduled tasks guide](https://laravel.com/cloud/docs/scheduled-tasks) shows, and Cloud runs `schedule:run` every minute. When your environment runs several instances, mark tasks that should run only once with [`on_one_runner`](scheduling.md#running-on-one-runner), and set `CACHE_STORE` to a store every instance shares, such as `database`.
 
 To deploy your first application, [get started with Laravel Cloud](https://laravel.com/cloud).
+
+<a name="deploying-to-a-cloudflare-durable-object"></a>
+## Deploying to a Cloudflare Durable Object
+
+Each Durable Object can serve a Laravel HTTP application with its own SQLite database. The example Worker selects an object by notebook name. Requests to `/work/notes` share a database, while `/personal/notes` uses a separate one. [Notebook example](../examples/durable-object)
+
+Build your Worker as a `cdylib` for `wasm32-unknown-unknown`. In your Laravel dependency, set `default-features = false` and enable `durable-object`. In the object's constructor, register your route files and migrations as usual, then pass its state and bindings to `into_durable_object`. Its `fetch` method forwards requests to the application. See the [Rust entry point](../examples/durable-object/src/lib.rs) and [Wrangler configuration](../examples/durable-object/wrangler.toml).
+
+String-valued Worker variables and secrets supply Laravel's environment. Set `APP_URL` to the public URL of your Worker. Register the class with `new_sqlite_classes` in Wrangler. Laravel runs its pending migrations before the first request to each object. Inside a handler, `db::query!`, `db::table`, and models use that object's database.
+
+Use `db::transaction(async |tx| { ... })` to commit several writes together. You can await database queries inside the closure. Keep network calls and timers outside it because suspending the closure rolls back the transaction. Cloudflare's SQL API passes numbers through JavaScript, so integer bindings and integer reads must fit its exact range (−(2⁵³−1) through 2⁵³−1). Use text for larger identifiers. [SQLite-backed Durable Object storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+
+Run the example from this checkout.
+
+```shell
+rustup target add wasm32-unknown-unknown
+cargo install --locked worker-build --version 0.9.0
+cd examples/durable-object
+npx wrangler dev
+```
+
+From another terminal, write a note and read it back.
+
+```shell
+curl --json '{"text":"Meeting notes"}' http://localhost:8787/work/notes
+curl http://localhost:8787/work/notes
+curl http://localhost:8787/personal/notes
+```
+
+With the local Worker running, `node --test tests/notes.mjs` checks validation, model persistence, and isolation between two new notebooks.
+
+To deploy, set the production `APP_URL` in Wrangler and run `npx wrangler deploy` from the example directory. Use `routing.routes` or `routing.api` for handlers. The session-backed `web` group, event listeners, queue workers, and console commands require the native host.

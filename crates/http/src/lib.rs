@@ -7,8 +7,11 @@
 
 extern crate self as laravel;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod auth;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod broadcast;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod cookie;
 mod defaults;
 pub mod errors;
@@ -17,16 +20,21 @@ pub mod http;
 #[cfg(feature = "inertia")]
 pub mod inertia;
 pub mod routing;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod session;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod storage;
 pub mod url;
 pub mod validation;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod view;
 
 pub use axum;
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub use laravel_cache::cache;
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub use laravel_cache::rate_limit;
 #[doc(hidden)]
 pub use laravel_core::*;
@@ -34,4 +42,5 @@ pub use laravel_core::*;
 #[doc(hidden)]
 pub use laravel_redis::redis;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::view::view;

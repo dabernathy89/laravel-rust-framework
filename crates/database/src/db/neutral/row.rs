@@ -4,13 +4,17 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
+#[cfg(not(target_arch = "wasm32"))]
 use sqlx::TypeInfo as _;
+#[cfg(not(target_arch = "wasm32"))]
 use sqlx::{Column as _, Row as _, ValueRef as _};
 use ulid::Ulid;
 use uuid::Uuid;
 
 use crate::Result;
-use crate::numeric::{Decimal, DecimalInternals as _};
+use crate::numeric::Decimal;
+#[cfg(any(feature = "database-mysql", feature = "database-postgres"))]
+use crate::numeric::DecimalInternals as _;
 
 use super::super::Json;
 use super::temporal;
@@ -142,6 +146,9 @@ tuple_from_row!(
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AnyRow {
+    /// A row read from a Durable Object's SQLite storage.
+    #[cfg(target_arch = "wasm32")]
+    DurableObject(super::super::durable_object::Row),
     /// A native PostgreSQL row.
     #[cfg(feature = "database-postgres")]
     Postgres(sqlx::postgres::PgRow),
@@ -233,7 +240,7 @@ impl AnyRow {
 
     /// Return the column names in the order the query returned them.
     pub fn column_names(&self) -> Vec<&str> {
-        dispatch!(self, AnyRow, row => row.columns().iter().map(sqlx::Column::name).collect())
+        dispatch!(self, AnyRow, row => row.columns().iter().map(|column| column.name()).collect())
     }
 
     /// The value of the column `name` as the column's database type decodes it, so binding it
@@ -246,6 +253,7 @@ impl AnyRow {
         if dispatch!(self, AnyRow, row => row.try_get_raw(index)?.is_null()) {
             return Ok(Value::Text(None));
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let kind = dispatch!(self, AnyRow, row => row.try_get_raw(index)?.type_info().name().to_owned());
 
         Ok(match self {
@@ -275,6 +283,8 @@ impl AnyRow {
                 "TIME" => self.try_get::<Time>(index)?.into(),
                 _ => self.try_get::<String>(index)?.into(),
             },
+            #[cfg(target_arch = "wasm32")]
+            Self::DurableObject(row) => row.value(index)?,
             #[cfg(feature = "database-sqlite")]
             Self::Sqlite(_) => match kind.as_str() {
                 "INTEGER" => self.try_get::<i64>(index)?.into(),
@@ -375,6 +385,8 @@ impl Decode for i64 {
                 }
                 native_row.try_get(index)
             }
+            #[cfg(target_arch = "wasm32")]
+            AnyRow::DurableObject(row) => row.try_get(index),
             #[cfg(feature = "database-sqlite")]
             AnyRow::Sqlite(row) => row.try_get(index),
         };
@@ -467,6 +479,8 @@ impl Decode for String {
             },
             #[cfg(feature = "database-mysql")]
             AnyRow::MySql(row) => row.try_get(index).map_err(native),
+            #[cfg(target_arch = "wasm32")]
+            AnyRow::DurableObject(row) => row.try_get(index).map_err(native),
             #[cfg(feature = "database-sqlite")]
             AnyRow::Sqlite(row) => row.try_get(index).map_err(native),
         }
@@ -551,6 +565,8 @@ impl Decode for crate::db::Vector {
                 .iter()
                 .map(|chunk| f32::from_le_bytes(*chunk))
                 .collect(),
+            #[cfg(target_arch = "wasm32")]
+            AnyRow::DurableObject(_) => return Err(crate::error::fail("SQLite has no vector columns")),
             #[cfg(feature = "database-sqlite")]
             AnyRow::Sqlite(_) => return Err(crate::error::fail("SQLite has no vector columns")),
         };
@@ -602,6 +618,8 @@ macro_rules! temporal {
                     }
                     #[cfg(feature = "database-mysql")]
                     AnyRow::MySql(row) => convert(($mysql)(row, index)),
+                    #[cfg(target_arch = "wasm32")]
+                    AnyRow::DurableObject(row) => $sqlite(row, index),
                     #[cfg(feature = "database-sqlite")]
                     AnyRow::Sqlite(row) => $sqlite(row, index),
                 }
@@ -682,6 +700,8 @@ impl Decode for Decimal {
                         .map_err(native),
                 }
             }
+            #[cfg(target_arch = "wasm32")]
+            AnyRow::DurableObject(row) => row.decimal(index),
             #[cfg(feature = "database-sqlite")]
             // A `decimal` column has numeric affinity, so SQLite stores a fraction as a float. Its
             // shortest representation gives back the written decimal up to 15 significant digits.

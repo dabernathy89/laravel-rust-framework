@@ -81,7 +81,9 @@ def publish_order(version):
     """
     metadata = json.loads(cargo("metadata", "--format-version", "1"))
     members = {
-        package["name"]: package for package in metadata["packages"] if package["id"] in metadata["workspace_members"]
+        package["name"]: package
+        for package in metadata["packages"]
+        if package["id"] in metadata["workspace_members"] and package["publish"] != []
     }
 
     dependencies = {}

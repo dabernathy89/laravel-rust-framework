@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ulid::Ulid;
@@ -143,6 +144,12 @@ pub fn ulid() -> Ulid {
     Ulid::from_parts(milliseconds(), u128::from_be_bytes(bytes()))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn milliseconds() -> u64 {
+    js_sys::Date::now() as u64
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn milliseconds() -> u64 {
     let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 

@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::borrow::Cow;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -72,6 +73,7 @@ fn diagnostics(error: &Error, base_path: &Path) -> String {
         ));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(template) = error.downcast_ref::<crate::view::TemplateError>() {
         let contents = template
             .file_contents()

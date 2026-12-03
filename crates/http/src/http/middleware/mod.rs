@@ -10,6 +10,7 @@ pub(super) mod pipeline;
 mod proxies;
 mod security;
 mod spoofing;
+#[cfg(not(target_arch = "wasm32"))]
 mod throttle;
 
 pub use self::cache::CacheHeaders;
@@ -20,7 +21,8 @@ pub use self::limits::{LimitBody, LimitUploads, TimedOut, Timeout};
 pub use self::proxies::InvalidProxy;
 #[doc(hidden)]
 pub use self::proxies::TrustProxies;
-pub(crate) use self::proxies::TrustedClient;
+pub(crate) use self::proxies::{TrustedClient, peer};
 pub use self::security::SecurityHeaders;
 pub use self::spoofing::SpoofMethods;
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::throttle::Throttle;

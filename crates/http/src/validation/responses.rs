@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::InvalidInput;
 use crate::http::Redirect;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::view::View;
 
 impl Redirect {
@@ -30,6 +31,7 @@ impl Redirect {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl View {
     /// Gives the view a form's field messages as `errors`, in place of the messages the session
     /// flashed. Every view has an `errors` map, which is empty when there are no messages, so a

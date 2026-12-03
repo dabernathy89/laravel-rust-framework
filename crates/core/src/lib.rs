@@ -45,6 +45,7 @@ pub mod task;
 pub mod testing;
 pub mod time;
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod tls;
 #[doc(hidden)]
 pub mod type_map;

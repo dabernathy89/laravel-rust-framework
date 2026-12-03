@@ -1,6 +1,7 @@
 //! The parts of the application that the core needs: Laravel Cloud's socket, shutdown, the
 //! process's host, and the tracing targets.
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod cloud;
 mod hosting;
 pub mod shutdown;

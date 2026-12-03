@@ -18,7 +18,6 @@ use serde_json::{Value, json};
 use self::report::PendingError;
 use crate::error::{Error, ErrorInternals as _};
 use crate::http::{IntoStatusCode, Request, StatusCode};
-use crate::rate_limit::TooManyAttempts;
 
 #[cfg(feature = "inertia")]
 pub(crate) use self::boundary::RenderRequest;
@@ -120,21 +119,14 @@ pub struct Errors {
 impl Errors {
     /// The handler without the framework's own renderers, which [`Default`] adds.
     pub(crate) fn bare() -> Self {
-        let mut errors = Self {
+        Self {
             statuses: Vec::new(),
             renderers: Vec::new(),
             reporters: Vec::new(),
             ignored: Vec::new(),
             responders: Vec::new(),
             dont_flash: Vec::new(),
-        };
-        errors.respond(|mut response, error, _request| {
-            if let Some(limited) = error.downcast_ref::<TooManyAttempts>() {
-                append_missing(&limited.headers(), response.headers_mut(), &[]);
-            }
-            response
-        });
-        errors
+        }
     }
 
     /// Render errors with a function that looks at any error, as the framework's own renderers do.
@@ -467,10 +459,11 @@ impl ErrorHandler {
             return (pages.0)(status, &message);
         }
 
-        error_view(status, &message).map_or_else(
-            || (status, Html(page::simple(status, &message))).into_response(),
-            |page| crate::http::IntoResponse::into_response((status, page)).into_http(),
-        )
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(page) = error_view(status, &message) {
+            return crate::http::IntoResponse::into_response((status, page)).into_http();
+        }
+        (status, Html(page::simple(status, &message))).into_response()
     }
 }
 
@@ -491,6 +484,7 @@ fn origin(error: &Error) -> Option<(&str, u32)> {
     Some((&location.file, location.line))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn error_view(status: StatusCode, message: &str) -> Option<crate::view::Html> {
     crate::context::Context::current()?;
 

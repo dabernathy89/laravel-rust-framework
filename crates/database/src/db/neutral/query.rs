@@ -3,9 +3,13 @@ use futures_util::{StreamExt, TryStreamExt};
 
 use crate::{Error, Result};
 
-use super::super::{Query, sqlx};
+#[cfg(not(target_arch = "wasm32"))]
+use super::super::Query;
+use super::super::sqlx;
 use super::row::FromRow;
-use super::{AnyRow, Decode, Value, temporal};
+#[cfg(not(target_arch = "wasm32"))]
+use super::temporal;
+use super::{AnyRow, Decode, Value};
 
 /// Maps a query's rows with [`FromRow`], and reports mapping errors at the query's call site.
 ///
@@ -26,6 +30,7 @@ impl RowReader {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_unsigned {
     ($query:expr, $method:ident, $value:expr, MySql $(, $sql:expr)?) => {
         $query.$method($($sql,)? $value)
@@ -35,6 +40,7 @@ macro_rules! bind_unsigned {
     };
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_uuid {
     ($query:expr, $method:ident, $value:expr, Postgres $(, $sql:expr)?) => {
         $query.$method($($sql,)? $value)
@@ -47,6 +53,7 @@ macro_rules! bind_uuid {
 /// Binds a vector as pgvector's type on PostgreSQL, and as MariaDB's packed little-endian floats
 /// elsewhere. SQLite and MySQL have no vector columns, so the bytes reach a column that rejects
 /// them.
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_vector {
     ($query:expr, $method:ident, $value:expr, Postgres $(, $sql:expr)?) => {
         $query.$method($($sql,)? $value.map(super::value::PgVector))
@@ -56,6 +63,7 @@ macro_rules! bind_vector {
     };
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_decimal {
     ($query:expr, $method:ident, $value:expr, Sqlite $(, $sql:expr)?) => {
         $query.$method($($sql,)? $value.map(|value| value.to_string()))
@@ -70,6 +78,7 @@ macro_rules! bind_decimal {
 
 /// Binds `$text` on SQLite, which stores dates and times as text that Laravel formats itself, and
 /// `$native` elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_temporal {
     ($query:expr, $method:ident, Sqlite, $native:expr, $text:expr $(, $sql:expr)?) => {
         $query.$method($($sql,)? $text)
@@ -79,6 +88,7 @@ macro_rules! bind_temporal {
     };
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! bind_value {
     ($query:expr, $method:ident, $value:expr, $driver:ident $(, $sql:expr)?) => {{
         let precision = $query.time_precision();
@@ -130,6 +140,8 @@ macro_rules! bind_value {
 macro_rules! bind_query {
     ($query:expr, $method:ident, $value:expr $(, $sql:expr)?) => {
         match $query {
+            #[cfg(target_arch = "wasm32")]
+            AnyQuery::DurableObject(query) => AnyQuery::DurableObject(query.$method($($sql,)? $value)),
             #[cfg(feature = "database-postgres")]
             AnyQuery::Postgres(query) => bind_value!(query, $method, $value, Postgres $(, $sql)?).into(),
             #[cfg(feature = "database-mysql")]
@@ -152,6 +164,9 @@ macro_rules! bind_query {
 #[must_use = "a query does nothing until it is executed"]
 #[non_exhaustive]
 pub enum AnyQuery<'c> {
+    /// A query against a Durable Object's SQLite storage.
+    #[cfg(target_arch = "wasm32")]
+    DurableObject(super::super::durable_object::Query<'c>),
     /// A managed PostgreSQL query.
     #[cfg(feature = "database-postgres")]
     Postgres(Query<'c, sqlx::Postgres>),
@@ -563,6 +578,7 @@ impl<'c> AnyQuery<'c> {
     ///
     /// Returns an error when a connection can't be acquired, a value can't be bound, or the query
     /// fails.
+    #[cfg(not(target_arch = "wasm32"))]
     pub async fn select_result_sets(self) -> Result<Vec<AnyResultSet>> {
         dispatch!(self, AnyQuery, query => query.select_result_sets().await.map(|sets| sets.into_iter().map(|set| AnyResultSet {
             rows: set.rows.into_iter().map(Into::into).collect(),
@@ -626,6 +642,9 @@ impl<'c> AnyQuery<'c> {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AnyQueryResult {
+    /// SQLite completion metadata from a Durable Object.
+    #[cfg(target_arch = "wasm32")]
+    DurableObject(super::super::durable_object::WriteResult),
     /// PostgreSQL completion metadata.
     #[cfg(feature = "database-postgres")]
     Postgres(sqlx::postgres::PgQueryResult),
@@ -662,6 +681,8 @@ impl AnyQueryResult {
     /// Returns an error for a MySQL ID above `i64::MAX`. Match the `MySql` variant to read it.
     pub fn last_insert_id(&self) -> Result<Option<i64>> {
         match self {
+            #[cfg(target_arch = "wasm32")]
+            Self::DurableObject(result) => Ok(result.last_insert_id),
             #[cfg(feature = "database-postgres")]
             Self::Postgres(result) => <sqlx::Postgres as super::super::Backend>::last_insert_id(result),
             #[cfg(feature = "database-mysql")]
@@ -672,7 +693,7 @@ impl AnyQueryResult {
     }
 }
 
-/// One result set from [`AnyQuery::select_result_sets`], including sets with no rows.
+/// One result set from a query, including sets with no rows.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct AnyResultSet {

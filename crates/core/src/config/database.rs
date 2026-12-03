@@ -16,7 +16,7 @@ use crate::time::ExactDuration;
 ///
 /// | Field | Variable | Default |
 /// | --- | --- | --- |
-/// | `default` | `DB_CONNECTION` | `postgres` |
+/// | `default` | `DB_CONNECTION` | `postgres`, or `sqlite` in a Durable Object |
 /// | `connections` | `DATABASE_URL`, `DB_MAX_CONNECTIONS`, `DB_TIME_PRECISION`, `DB_READ_HOSTS`, `DB_WRITE_URL`, and `DB_STICKY` set up the default connection | None |
 ///
 /// Reading the configuration doesn't open any database connection.
@@ -48,7 +48,12 @@ pub struct Database {
 impl Default for Database {
     fn default() -> Self {
         Self {
-            default: "postgres".into(),
+            default: if cfg!(target_arch = "wasm32") {
+                "sqlite"
+            } else {
+                "postgres"
+            }
+            .into(),
             connections: BTreeMap::new(),
         }
     }
@@ -59,6 +64,8 @@ impl Database {
     pub fn from_env(env: &Env) -> Self {
         let mut database = Self::default();
         database.default = env.get("DB_CONNECTION").unwrap_or(database.default);
+        #[cfg(target_arch = "wasm32")]
+        database.add_connection(database.default.clone(), ConnectionConfig::durable_object());
         database.apply_env(env);
 
         database
@@ -218,6 +225,13 @@ impl ConnectionConfig {
     /// connection is first used.
     pub fn new(url: impl Into<String>) -> Self {
         Self::from_source(Source::Url(url.into()))
+    }
+
+    /// Returns a connection to the SQLite database attached to this Durable Object.
+    #[cfg(target_arch = "wasm32")]
+    #[must_use]
+    pub const fn durable_object() -> Self {
+        Self::from_source(Source::DurableObject)
     }
 
     /// Returns a SQLite connection that uses `SQLx`'s typed options.
@@ -481,6 +495,9 @@ impl fmt::Debug for ConnectionConfig {
 pub enum Source {
     /// A URL, such as `postgres://app:secret@localhost/app`, including any credentials.
     Url(String),
+    /// The SQLite storage attached to the current Durable Object.
+    #[cfg(target_arch = "wasm32")]
+    DurableObject,
     /// `SQLx`'s typed SQLite options, such as the file, pragmas, and connection settings.
     #[cfg(feature = "database-sqlite")]
     Sqlite(sqlx::sqlite::SqliteConnectOptions),
@@ -512,6 +529,8 @@ impl fmt::Debug for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let variant = match self {
             Self::Url(_) => "Url",
+            #[cfg(target_arch = "wasm32")]
+            Self::DurableObject => return f.write_str("DurableObject"),
             #[cfg(feature = "database-sqlite")]
             Self::Sqlite(_) => "Sqlite",
             #[cfg(feature = "database-postgres")]

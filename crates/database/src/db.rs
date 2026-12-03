@@ -1,11 +1,19 @@
 //! Database connections and the query builder. The `laravel-rust` package documents them as `laravel::db`.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod backend;
 mod builder;
+#[cfg(target_arch = "wasm32")]
+mod durable_object;
+#[cfg(target_arch = "wasm32")]
+pub use durable_object::DatabaseManager;
 #[doc(hidden)]
 pub use laravel_core::db::callbacks;
+#[cfg(not(target_arch = "wasm32"))]
 mod connection;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_core::db::defaults;
+#[cfg(not(target_arch = "wasm32"))]
 mod diagnostics;
 #[doc(hidden)]
 pub mod identifier;
@@ -13,31 +21,50 @@ mod literal;
 #[doc(hidden)]
 pub mod migrations;
 mod neutral;
+#[cfg(not(target_arch = "wasm32"))]
 mod pools;
+#[cfg(not(target_arch = "wasm32"))]
 mod query;
+#[cfg(not(target_arch = "wasm32"))]
 mod sanitize;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_core::db::routing;
 pub mod schema;
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod seeders;
+#[cfg(not(target_arch = "wasm32"))]
 mod transaction;
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::fmt;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::Result;
-use crate::config::database::{ConnectionConfig, Database as DatabaseConfig};
+use crate::config::database::ConnectionConfig;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::config::database::Database as DatabaseConfig;
 use crate::container::Inject;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::context::Internals;
 
+#[cfg(not(target_arch = "wasm32"))]
 use self::diagnostics::Diagnostics;
+#[cfg(not(target_arch = "wasm32"))]
 use self::migrations::refresh::Refresh;
+#[cfg(not(target_arch = "wasm32"))]
 use self::pools::{Lifecycle, Mode, Pools};
+#[cfg(not(target_arch = "wasm32"))]
 use self::routing::RoutingState;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::backend::Backend;
 pub use self::builder::{
     Builder, Condition, Direction, Expr, InOrderOfColumn, IntoColumn, IntoCondition, IntoExpr, IntoList, IntoRows,
@@ -53,13 +80,13 @@ pub use self::builder::{
 pub(crate) use self::builder::{ColumnName, ExprKind, On, Requalify, SourceKind, row_number};
 pub(crate) use self::builder::{Creates, Entries, Loader, Timestamps};
 pub use self::callbacks::{AfterCommitError, after_commit};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::connection::Connection;
-pub use self::diagnostics::{
-    Binding, QueryError, QueryInfo, is_check_violation, is_foreign_key_violation, is_lost_connection,
-    is_unique_violation,
-};
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::diagnostics::{Binding, QueryError, QueryInfo, is_lost_connection};
 pub use self::literal::Literal;
 pub use self::migrations::Migrations;
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::migrations::schema_dump::SchemaDumps;
 #[doc(hidden)]
 pub use self::migrations::{Migration as __Migration, Step as __Step, StepFuture as __StepFuture};
@@ -70,9 +97,12 @@ pub use self::neutral::{
     EncodedJson, FromRow, JsonElement, Nullable, Value,
 };
 pub(crate) use self::neutral::{RowReader, read, truncate_timestamp};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::query::{Query, ResultSet};
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::seeders::{__Seeder, __seed, Seeders};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::transaction::Transaction;
 pub use crate::__db_values as values;
 /// Derive [`Embed`](crate::model::Embed) for a struct that a model stores in several columns of its table.
@@ -383,6 +413,7 @@ pub use sqlx;
 /// `Json(None::<i64>)` binds JSON `null`, and `None::<Json<i64>>` binds SQL NULL.
 pub use sqlx::types::Json;
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Entry {
     id: u64,
     name: String,
@@ -394,6 +425,7 @@ struct Entry {
     lifecycle: Arc<Lifecycle>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Entry {
     /// A definition with the identity `id`, which a transaction's queries join by. Keep a registered
     /// name's identity when its definition changes, so a transaction open on it keeps its queries.
@@ -471,6 +503,7 @@ impl Entry {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for Entry {
     fn drop(&mut self) {
         let pools = self.pools.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -478,6 +511,7 @@ impl Drop for Entry {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Registry {
     default: String,
     connections: BTreeMap<String, Arc<Entry>>,
@@ -503,6 +537,7 @@ struct Registry {
 /// let reporting = manager.connection("reporting")?;
 /// # Ok(()) }
 /// ```
+#[cfg(not(target_arch = "wasm32"))]
 pub struct DatabaseManager {
     id: u64,
     base_path: PathBuf,
@@ -512,6 +547,7 @@ pub struct DatabaseManager {
     refresh: OnceLock<Refresh>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl DatabaseManager {
     /// Build a manager from the database configuration.
     ///
@@ -760,6 +796,7 @@ impl DatabaseManager {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl fmt::Debug for DatabaseManager {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (default, names) = {
@@ -875,6 +912,7 @@ pub fn connection(name: &str) -> Result<AnyConnection> {
 ///
 /// Panics outside an application context.
 #[track_caller]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn default_connection_for<DB: Backend>() -> Result<Connection<DB>> {
     default_connection()?.typed()
 }
@@ -890,6 +928,7 @@ pub fn default_connection_for<DB: Backend>() -> Result<Connection<DB>> {
 ///
 /// Panics outside an application context.
 #[track_caller]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn connection_for<DB: Backend>(name: &str) -> Result<Connection<DB>> {
     connection(name)?.typed()
 }
@@ -924,6 +963,7 @@ pub fn connection_for<DB: Backend>(name: &str) -> Result<Connection<DB>> {
 ///
 /// Panics outside an application context.
 #[track_caller]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn begin() -> impl Future<Output = Result<AnyTransaction<'static>>> {
     let connection = default_connection();
     async move { connection?.begin().await }
@@ -1011,6 +1051,7 @@ where
 ///
 /// Panics outside an application context.
 #[track_caller]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn transaction_with_attempts<T, F>(attempts: u32, callback: F) -> impl Future<Output = Result<T>>
 where
     F: AsyncFnOnce(&mut AnyTransaction<'_>) -> Result<T> + Clone,
@@ -1036,6 +1077,7 @@ where
 ///
 /// Panics outside an application context.
 #[track_caller]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn listen(callback: impl Fn(&QueryInfo) + Send + Sync + 'static) {
     manager().listen(callback);
 }
@@ -1062,6 +1104,62 @@ pub fn listen(callback: impl Fn(&QueryInfo) + Send + Sync + 'static) {
 /// # Panics
 ///
 /// Panics outside an application context.
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn using_connection<F: Future>(name: impl Into<String>, future: F) -> F::Output {
     manager().using_connection(name, future).await
+}
+
+/// Return whether `error` is a database's unique constraint violation, such as a duplicate email
+/// address.
+///
+/// ```no_run
+/// # async fn example() -> laravel::Result<()> {
+/// use laravel::db;
+///
+/// let email = "taylor@example.com";
+///
+/// match db::query!("INSERT INTO subscribers (email) VALUES ({email})").insert().await {
+///     Ok(_) => {}
+///     Err(error) if db::is_unique_violation(&error) => {
+///         // Already subscribed...
+///     }
+///     Err(error) => return Err(error),
+/// }
+/// # Ok(()) }
+/// ```
+#[must_use]
+pub fn is_unique_violation(error: &crate::Error) -> bool {
+    matches!(error.downcast_ref::<sqlx::Error>(), Some(sqlx::Error::Database(error)) if error.is_unique_violation())
+}
+
+/// Return whether `error` is a foreign key constraint violation from the database, such as
+/// referencing a missing parent row or deleting a row that another table still references.
+#[must_use]
+pub fn is_foreign_key_violation(error: &crate::Error) -> bool {
+    matches!(
+        error.downcast_ref::<sqlx::Error>(),
+        Some(sqlx::Error::Database(error)) if error.is_foreign_key_violation()
+    )
+}
+
+/// Return whether `error` is a `CHECK` constraint violation from the database.
+#[must_use]
+pub fn is_check_violation(error: &crate::Error) -> bool {
+    matches!(error.downcast_ref::<sqlx::Error>(), Some(sqlx::Error::Database(error)) if error.is_check_violation())
+}
+
+fn validate_config(config: &ConnectionConfig) -> Result<()> {
+    if config.max_connections == 0 {
+        return Err(crate::error::fail(
+            "database `max_connections` must be greater than zero",
+        ));
+    }
+    if config.time_precision > 6 {
+        return Err(crate::error::fail(format!(
+            "database `time_precision` must be 6 or less, not {}: databases keep at most microseconds",
+            config.time_precision
+        )));
+    }
+
+    Ok(())
 }
