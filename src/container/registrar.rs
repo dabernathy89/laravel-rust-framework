@@ -1,7 +1,6 @@
 //! Service registration: the bindings that providers and the application declare, and the
 //! discovery of a crate's services.
 
-use crate::schedule::ScheduleInternals as _;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::Future;
@@ -13,19 +12,22 @@ use futures_util::FutureExt;
 use super::binding::Lifetime;
 use super::{Bindings, Container};
 use crate::config::Config;
-use crate::console::Commands;
 use crate::error::Result;
 use crate::errors::Errors;
-use crate::event::Dispatcher;
-use crate::foundation::LogLayers;
-use crate::head::HeadConfig;
 use crate::http::MiddlewareConfig;
 use crate::routing::Routing;
-use crate::schedule::Schedule;
-use crate::session::Drivers;
-use crate::task::Ticks;
-use crate::type_map::TypeMap;
-use crate::view::{ViewConfig, ViewConfigInternals as _};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{
+    console::Commands,
+    event::Dispatcher,
+    foundation::LogLayers,
+    head::HeadConfig,
+    schedule::{Schedule, ScheduleInternals as _},
+    session::Drivers,
+    task::Ticks,
+    type_map::TypeMap,
+    view::{ViewConfig, ViewConfigInternals as _},
+};
 
 /// Registers services and subsystem definitions, such as routes, commands, and drivers.
 ///
@@ -63,6 +65,7 @@ use crate::view::{ViewConfig, ViewConfigInternals as _};
 ///     });
 /// }
 /// ```
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Registrar {
     pub(crate) services: Bindings,
     pub(crate) events: Dispatcher,
@@ -95,6 +98,32 @@ pub struct Registrar {
     discovered_crates: HashSet<String>,
 }
 
+/// Registers the services available to this Durable Object.
+#[cfg(target_arch = "wasm32")]
+pub struct Registrar {
+    pub(crate) services: Bindings,
+    pub(crate) routing: Routing,
+    pub(crate) middleware: MiddlewareConfig,
+    pub(crate) errors: Errors,
+    pub(crate) migrations: crate::db::Migrations,
+    discovered_crates: HashSet<String>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Registrar {
+    pub(crate) fn new(config: Arc<Config>) -> Self {
+        Self {
+            services: Bindings::new(config),
+            routing: Routing::default(),
+            middleware: MiddlewareConfig::default(),
+            errors: Errors::default(),
+            migrations: crate::db::Migrations::default(),
+            discovered_crates: HashSet::new(),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 impl Registrar {
     pub(crate) fn new(config: Arc<Config>) -> Self {
         Self {
@@ -140,12 +169,6 @@ impl Registrar {
 
     pub(crate) fn is_bound<T: ?Sized + 'static>(&self) -> bool {
         self.services.is_bound::<T>()
-    }
-
-    /// Returns the application's final configuration, after every config file has run.
-    #[must_use]
-    pub fn config(&self) -> &Config {
-        self.services.config()
     }
 
     /// Returns the event dispatcher, to register listeners. These listeners register before the
@@ -324,18 +347,6 @@ impl Registrar {
         &mut self.queue
     }
 
-    /// Returns the routing definition, to register routes and package assets. These register
-    /// before the application's routing callbacks.
-    pub const fn routing(&mut self) -> &mut Routing {
-        &mut self.routing
-    }
-
-    /// Returns the middleware configuration. Changes made here apply before the application's
-    /// middleware callbacks.
-    pub const fn middleware(&mut self) -> &mut MiddlewareConfig {
-        &mut self.middleware
-    }
-
     /// Returns the view configuration, to register view engines, namespaces, and shared data.
     /// These register before the application's view callbacks.
     pub const fn views(&mut self) -> &mut ViewConfig {
@@ -346,12 +357,6 @@ impl Registrar {
     /// application's logging callbacks.
     pub const fn logging(&mut self) -> &mut LogLayers {
         &mut self.logging
-    }
-
-    /// Returns the error configuration, to register how errors are reported and rendered.
-    /// These register before the application's error callbacks.
-    pub const fn errors(&mut self) -> &mut Errors {
-        &mut self.errors
     }
 
     /// Returns the head configuration, to set head defaults and error page metadata. The
@@ -423,6 +428,32 @@ impl Registrar {
     pub const fn ticks(&mut self) -> &mut Ticks {
         &mut self.ticks
     }
+}
+
+impl Registrar {
+    /// Returns the application's final configuration, after every config file has run.
+    #[must_use]
+    pub fn config(&self) -> &Config {
+        self.services.config()
+    }
+
+    /// Returns the routing definition, to register routes and package assets. These register
+    /// before the application's routing callbacks.
+    pub const fn routing(&mut self) -> &mut Routing {
+        &mut self.routing
+    }
+
+    /// Returns the middleware configuration. Changes made here apply before the application's
+    /// middleware callbacks.
+    pub const fn middleware(&mut self) -> &mut MiddlewareConfig {
+        &mut self.middleware
+    }
+
+    /// Returns the error configuration, to register how errors are reported and rendered.
+    /// These register before the application's error callbacks.
+    pub const fn errors(&mut self) -> &mut Errors {
+        &mut self.errors
+    }
 
     /// Returns the migrations, to register a package's migrations. They run with the application's
     /// migrations, in name order. Build them with [`migrations!`](crate::db::migrations!), which embeds them in
@@ -433,7 +464,7 @@ impl Registrar {
     ///     app.migrations().add(laravel::db::migrations!("database/migrations"));
     /// }
     /// ```
-    #[cfg(feature = "database")]
+    #[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
     pub const fn migrations(&mut self) -> &mut crate::db::Migrations {
         &mut self.migrations
     }
@@ -674,9 +705,12 @@ impl Registrar {
     /// ```
     pub fn discover(&mut self, crate_name: &str) -> &mut Self {
         self.discover_services(crate_name);
-        self.events.discover(crate_name);
-        self.commands.discover(crate_name);
-        self.schedule.discover(crate_name, self.services.config());
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.events.discover(crate_name);
+            self.commands.discover(crate_name);
+            self.schedule.discover(crate_name, self.services.config());
+        }
 
         self
     }

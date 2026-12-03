@@ -29,16 +29,8 @@ s3 = ["dep:aws-sdk-s3", "dep:aws-config", "dep:aws-smithy-http-client"]
 
 [dependencies]
 laravel_core.workspace = true
-laravel_redis.workspace = true
-laravel_cache.workspace = true
-laravel_client.workspace = true
 anyhow.workspace = true
 async-stream.workspace = true
-aws-config = { workspace = true, optional = true }
-aws-sdk-s3 = { workspace = true, optional = true }
-aws-smithy-http-client = { workspace = true, optional = true }
-cap-std.workspace = true
-axum.workspace = true
 backtrace.workspace = true
 base64.workspace = true
 bytes.workspace = true
@@ -55,7 +47,6 @@ http-body-util.workspace = true
 idna.workspace = true
 indexmap.workspace = true
 infer.workspace = true
-inertia-laravel-rust = { workspace = true, optional = true, features = ["axum", "ssr"] }
 inventory.workspace = true
 ipnet.workspace = true
 jiff.workspace = true
@@ -63,31 +54,48 @@ jiff.workspace = true
 matchit.workspace = true
 mime_guess.workspace = true
 multer.workspace = true
-minijinja = { workspace = true, optional = true }
+num-bigint.workspace = true
 laravel-rust-macros.workspace = true
 laravel-rust-http-macros.workspace = true
-num-bigint.workspace = true
 percent-encoding.workspace = true
-redis = { workspace = true, optional = true }
 regex.workspace = true
-reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_urlencoded.workspace = true
-sha1.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 sync_wrapper.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
 tower.workspace = true
-tower-http.workspace = true
 tracing.workspace = true
 url.workspace = true
 ulid.workspace = true
 uuid.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+laravel_redis.workspace = true
+laravel_cache.workspace = true
+laravel_client.workspace = true
+aws-config = { workspace = true, optional = true }
+aws-sdk-s3 = { workspace = true, optional = true }
+aws-smithy-http-client = { workspace = true, optional = true }
+cap-std.workspace = true
+axum.workspace = true
+inertia-laravel-rust = { workspace = true, optional = true, features = ["axum", "ssr"] }
+minijinja = { workspace = true, optional = true }
+redis = { workspace = true, optional = true }
+reqwest.workspace = true
+sha1.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
 laravel-vite-rust.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+axum = { version = "0.8", default-features = false, features = ["original-uri", "matched-path", "form", "json", "query", "tracing"] }
+tokio = { version = "1", features = ["io-util", "sync", "time"] }
+tower-http = { version = "0.7", features = ["cors"] }
+worker.workspace = true
 
 [dev-dependencies]
 # The examples in this crate's docs use the whole framework, as an application does. `scripts/rustdoc` compiles them

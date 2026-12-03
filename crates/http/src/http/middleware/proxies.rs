@@ -3,6 +3,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
+#[cfg(not(target_arch = "wasm32"))]
 use axum::extract::ConnectInfo;
 use http::HeaderName;
 use ipnet::IpNet;
@@ -44,6 +45,20 @@ const FORWARDED_HEADERS: [&str; 6] = [
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("`{0}` isn't an IP address or network, such as `10.0.0.0/8`")]
 pub struct InvalidProxy(String);
+
+pub(crate) fn peer(extensions: &http::Extensions) -> Option<IpAddr> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|info| info.0.ip().to_canonical())
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = extensions;
+        None
+    }
+}
 
 impl TrustProxies {
     #[track_caller]
@@ -94,10 +109,7 @@ impl TrustProxies {
 
     #[doc(hidden)]
     pub fn apply<B>(&self, request: &mut http::Request<B>) {
-        let peer = request
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|info| info.0.ip().to_canonical());
+        let peer = peer(request.extensions());
 
         if !peer.is_some_and(|peer| self.trust(peer)) {
             for header in FORWARDED_HEADERS {

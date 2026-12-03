@@ -4,6 +4,8 @@
 macro_rules! dispatch {
     ($receiver:expr, $kind:ident, $value:ident => $expression:expr) => {
         match $receiver {
+            #[cfg(target_arch = "wasm32")]
+            $kind::DurableObject($value) => $expression,
             #[cfg(feature = "database-postgres")]
             $kind::Postgres($value) => $expression,
             #[cfg(feature = "database-mysql")]
@@ -14,6 +16,8 @@ macro_rules! dispatch {
     };
     ($receiver:expr, $kind:ident, $value:ident => $expression:expr, $error:ident => $failed:expr) => {
         match $receiver {
+            #[cfg(target_arch = "wasm32")]
+            $kind::DurableObject($value) => $expression,
             #[cfg(feature = "database-postgres")]
             $kind::Postgres($value) => $expression,
             #[cfg(feature = "database-mysql")]
@@ -45,16 +49,21 @@ macro_rules! native_from {
 mod json;
 mod query;
 mod row;
-mod temporal;
+pub(super) mod temporal;
+#[cfg(not(target_arch = "wasm32"))]
 mod transaction;
 mod value;
 
 use std::fmt;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::Result;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::config::database::ConnectionConfig;
 
+#[cfg(not(target_arch = "wasm32"))]
 use super::{Backend, Connection, Entry, Literal, QueryInfo, sqlx};
 
 pub use json::JsonElement;
@@ -65,6 +74,7 @@ pub use row::__decode_enum;
 pub(crate) use row::read;
 pub use row::{AnyRow, ColumnIndex, Decode, FromRow};
 pub(crate) use temporal::truncate_timestamp;
+#[cfg(not(target_arch = "wasm32"))]
 pub use transaction::AnyTransaction;
 pub use value::Nullable;
 pub use value::{EncodedJson, Value};
@@ -129,6 +139,7 @@ impl Driver {
 /// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
+#[cfg(not(target_arch = "wasm32"))]
 pub enum AnyConnection {
     /// A managed PostgreSQL connection.
     #[cfg(feature = "database-postgres")]
@@ -148,6 +159,7 @@ native_from!(
     Connection<sqlx::Sqlite>
 );
 
+#[cfg(not(target_arch = "wasm32"))]
 impl AnyConnection {
     pub(super) fn new(entry: Arc<Entry>) -> Result<Self> {
         #[cfg(feature = "database-postgres")]
@@ -370,3 +382,6 @@ impl AnyConnection {
         dispatch!(self, AnyConnection, connection => connection.before_starting_transaction(callback));
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+pub use super::durable_object::{AnyConnection, AnyTransaction};

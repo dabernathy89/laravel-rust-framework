@@ -36,6 +36,7 @@ use self::compile::Step;
 use crate::Result;
 use crate::db::identifier::TableName;
 use crate::db::sqlx::AssertSqlSafe;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::db::transaction::ManagedTransaction;
 use crate::db::{AnyConnection, AnyQuery, AnyTransaction, Driver};
 
@@ -275,8 +276,8 @@ impl<'a> Schema<'a> {
             AnyConnection::Sqlite(connection) if connection.joined(None)?.is_none() => {
                 without_checks(connection, Verify::References, callback).await
             }
-            #[cfg(feature = "database-sqlite")]
-            AnyConnection::Sqlite(_) => {
+            #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
+            _ => {
                 let checks = ("PRAGMA defer_foreign_keys = ON", "PRAGMA defer_foreign_keys = OFF");
                 in_transaction(any, checks, Verify::References, callback).await
             }
@@ -415,7 +416,10 @@ pub(super) async fn transaction<T>(
         #[cfg(feature = "database-sqlite")]
         AnyConnection::Sqlite(connection) => without_checks(connection, Verify::References, callback).await,
         #[cfg_attr(
-            not(any(feature = "database-mysql", feature = "database-postgres")),
+            all(
+                feature = "database-sqlite",
+                not(any(feature = "database-mysql", feature = "database-postgres"))
+            ),
             expect(unreachable_patterns, reason = "only SQLite is enabled")
         )]
         connection => connection.transaction(callback).await,
@@ -426,6 +430,7 @@ pub(super) async fn transaction<T>(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verify {
     References,
+    #[cfg(not(target_arch = "wasm32"))]
     Nothing,
 }
 
@@ -479,6 +484,7 @@ async fn in_transaction<T>(
 }
 
 /// Run `callback` in `tx`, then commit, or roll back after an error.
+#[cfg(not(target_arch = "wasm32"))]
 async fn finish<T>(
     mut tx: AnyTransaction<'static>,
     verify: Verify,

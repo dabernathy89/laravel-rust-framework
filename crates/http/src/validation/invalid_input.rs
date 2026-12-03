@@ -5,13 +5,15 @@ use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::context::Internals;
 use crate::error::Error;
 use crate::errors::Status;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::http::Redirect;
+use crate::http::Request;
 use crate::http::input::{InputObject, InputValue};
-use crate::http::{Redirect, Request};
 
 // Validation and typed decoding stop at this many failed fields...
 // Otherwise a huge list of bad items makes the errors, and the response, many times larger than the input...
@@ -163,18 +165,18 @@ pub(crate) fn render(error: &Error, request: &Request, status: StatusCode) -> Op
     }
 
     if request.expects_json() {
-        let body = json!({ "message": error.to_string(), "errors": invalid });
+        let body = serde_json::json!({ "message": error.to_string(), "errors": invalid });
         return Some((status, axum::Json(body)).into_response());
     }
-    if status != StatusCode::UNPROCESSABLE_ENTITY || request.session().is_err() {
-        return None;
+    #[cfg(not(target_arch = "wasm32"))]
+    if status == StatusCode::UNPROCESSABLE_ENTITY && request.session().is_ok() {
+        let input = crate::context::Context::current()
+            .and_then(|context| context.request()?.form_input())
+            .unwrap_or_else(|| request.form_input());
+        let redirect = Redirect::back().with_errors(invalid).with_input_map(&input);
+        return Some(crate::http::IntoResponse::into_response(redirect).into_http());
     }
-
-    let input = crate::context::Context::current()
-        .and_then(|context| context.request()?.form_input())
-        .unwrap_or_else(|| request.form_input());
-    let redirect = Redirect::back().with_errors(invalid).with_input_map(&input);
-    Some(crate::http::IntoResponse::into_response(redirect).into_http())
+    None
 }
 
 pub(super) fn submitted_form(input: &InputObject) -> Option<&str> {
@@ -254,7 +256,7 @@ fn validated_form() -> Option<&'static str> {
 macro_rules! __invalid {
     (@add $errors:ident;) => {};
     (@add $errors:ident; $field:ident => [$($message:expr),+ $(,)?] $(, $($rest:tt)*)?) => {
-        $( $errors.add($crate::view::__private::name(::std::stringify!($field)), $message); )+
+        $( $errors.add(::std::stringify!($field).trim_start_matches("r#"), $message); )+
         $crate::__invalid!(@add $errors; $($($rest)*)?);
     };
     (@add $errors:ident; $field:literal => [$($message:expr),+ $(,)?] $(, $($rest:tt)*)?) => {
@@ -269,7 +271,7 @@ macro_rules! __invalid {
         $crate::__invalid!(@add $errors; $($($rest)*)?);
     };
     (@add $errors:ident; $field:ident => $message:expr $(, $($rest:tt)*)?) => {
-        $errors.add($crate::view::__private::name(::std::stringify!($field)), $message);
+        $errors.add(::std::stringify!($field).trim_start_matches("r#"), $message);
         $crate::__invalid!(@add $errors; $($($rest)*)?);
     };
     (@add $errors:ident; $field:literal => $message:expr $(, $($rest:tt)*)?) => {

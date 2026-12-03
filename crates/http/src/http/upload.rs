@@ -10,6 +10,7 @@ use futures_util::StreamExt;
 use http::StatusCode;
 use http_body::Body as _;
 use serde_json::{Map, Value};
+#[cfg(not(target_arch = "wasm32"))]
 use tempfile::TempPath;
 use tokio::io::AsyncWriteExt;
 
@@ -17,6 +18,7 @@ use super::input;
 use super::middleware::limits;
 use super::request::{BodyKind, is_over_limit};
 use crate::error::{Error, Result};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::http::client::Attachment;
 
 /// A file uploaded with a `multipart/form-data` form. You get one as a field of a
@@ -53,7 +55,10 @@ use crate::http::client::Attachment;
 pub struct UploadedFile(Arc<Stored>);
 
 struct Stored {
+    #[cfg(not(target_arch = "wasm32"))]
     path: TempPath,
+    #[cfg(target_arch = "wasm32")]
+    contents: Vec<u8>,
     client_name: String,
     client_content_type: Option<String>,
     size: u64,
@@ -84,6 +89,7 @@ impl UploadedFile {
     ///
     /// Awaiting panics outside an application context.
     #[track_caller]
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn store(&self, directory: impl Into<String>) -> PendingStore<'_> {
         PendingStore {
             file: self,
@@ -105,6 +111,7 @@ impl UploadedFile {
     ///
     /// Panics as [`store`](Self::store) does.
     #[track_caller]
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn store_as(&self, directory: impl Into<String>, name: impl Into<String>) -> PendingStore<'_> {
         PendingStore {
             name: Some(name.into()),
@@ -159,6 +166,7 @@ impl UploadedFile {
     /// The temporary file's path. Laravel deletes the file once the request and every clone are
     /// done with it.
     #[must_use]
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn path(&self) -> &Path {
         &self.0.path
     }
@@ -169,7 +177,14 @@ impl UploadedFile {
     ///
     /// Fails when the file can't be read.
     pub async fn bytes(&self) -> std::io::Result<Vec<u8>> {
-        tokio::fs::read(&self.0.path).await
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            tokio::fs::read(&self.0.path).await
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Ok(self.0.contents.clone())
+        }
     }
 
     pub(crate) fn same(&self, other: &Self) -> bool {
@@ -181,6 +196,7 @@ impl UploadedFile {
 /// [`UploadedFile::store_as`]. Awaiting it copies the file and returns its path on the disk.
 #[derive(Debug)]
 #[must_use = "an upload is not persisted until awaited"]
+#[cfg(not(target_arch = "wasm32"))]
 pub struct PendingStore<'a> {
     pub(crate) file: &'a UploadedFile,
     pub(crate) directory: String,
@@ -189,6 +205,7 @@ pub struct PendingStore<'a> {
     pub(crate) caller: &'static std::panic::Location<'static>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl PendingStore<'_> {
     /// Copy to this configured disk, such as `"s3"`, instead of the default.
     pub fn disk(mut self, name: impl Into<String>) -> Self {
@@ -337,12 +354,17 @@ async fn store(
     limit: usize,
 ) -> Result<UploadedFile> {
     let client_content_type = field.content_type().map(ToString::to_string);
-    let temporary = tempfile::Builder::new()
-        .prefix("laravel-upload-")
-        .tempfile()
-        .map_err(|error| crate::error::fail(format!("can't store the upload: {error}")))?;
-    let (file, path) = temporary.into_parts();
-    let mut file = tokio::fs::File::from_std(file);
+    #[cfg(target_arch = "wasm32")]
+    let mut file = Vec::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    let (mut file, path) = {
+        let temporary = tempfile::Builder::new()
+            .prefix("laravel-upload-")
+            .tempfile()
+            .map_err(|error| crate::error::fail(format!("can't store the upload: {error}")))?;
+        let (file, path) = temporary.into_parts();
+        (tokio::fs::File::from_std(file), path)
+    };
 
     let mut size = 0;
     let mut sniffed = Vec::new();
@@ -359,7 +381,10 @@ async fn store(
     file.flush().await?;
 
     Ok(UploadedFile(Arc::new(Stored {
+        #[cfg(not(target_arch = "wasm32"))]
         path,
+        #[cfg(target_arch = "wasm32")]
+        contents: file,
         client_name,
         client_content_type,
         size: size as u64,
@@ -487,6 +512,7 @@ impl Peeking {
 ///     Ok("stored")
 /// }
 /// ```
+#[cfg(not(target_arch = "wasm32"))]
 impl From<&UploadedFile> for Attachment {
     fn from(file: &UploadedFile) -> Self {
         let attachment = Self::from_path(file.path()).named(file.client_name());

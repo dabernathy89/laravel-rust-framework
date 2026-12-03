@@ -254,45 +254,6 @@ impl<DB: Backend> Connection<DB> {
     }
 }
 
-/// Return whether `error` is a database's unique constraint violation, such as a duplicate email
-/// address.
-///
-/// ```no_run
-/// # async fn example() -> laravel::Result<()> {
-/// use laravel::db;
-///
-/// let email = "taylor@example.com";
-///
-/// match db::query!("INSERT INTO subscribers (email) VALUES ({email})").insert().await {
-///     Ok(_) => {}
-///     Err(error) if db::is_unique_violation(&error) => {
-///         // Already subscribed...
-///     }
-///     Err(error) => return Err(error),
-/// }
-/// # Ok(()) }
-/// ```
-#[must_use]
-pub fn is_unique_violation(error: &crate::Error) -> bool {
-    matches!(error.downcast_ref::<sqlx::Error>(), Some(sqlx::Error::Database(error)) if error.is_unique_violation())
-}
-
-/// Return whether `error` is a foreign key constraint violation from the database, such as
-/// referencing a missing parent row or deleting a row that another table still references.
-#[must_use]
-pub fn is_foreign_key_violation(error: &crate::Error) -> bool {
-    matches!(
-        error.downcast_ref::<sqlx::Error>(),
-        Some(sqlx::Error::Database(error)) if error.is_foreign_key_violation()
-    )
-}
-
-/// Return whether `error` is a `CHECK` constraint violation from the database.
-#[must_use]
-pub fn is_check_violation(error: &crate::Error) -> bool {
-    matches!(error.downcast_ref::<sqlx::Error>(), Some(sqlx::Error::Database(error)) if error.is_check_violation())
-}
-
 /// Server messages that mean the connection should be replaced. A failed-over primary keeps answering, but
 /// as a read-only replica, and PlanetScale's proxies report a shard or branch they can't reach as an
 /// ordinary error with only its message to go on.

@@ -14,13 +14,18 @@ mod prevent_stale_database_reads;
 
 #[cfg(feature = "database")]
 pub use self::prevent_stale_database_reads::PreventStaleDatabaseReads;
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(inline)]
+pub use laravel_http::http::middleware::Throttle;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_http::http::middleware::TrustProxies;
 #[doc(inline)]
 pub use laravel_http::http::middleware::{
     CacheHeaders, ConvertEmptyStringsToNull, HandleCors, InvalidProxy, LimitBody, LimitUploads, SecurityHeaders,
-    SpoofMethods, Throttle, TimedOut, Timeout, TrimStrings, TrustHosts,
+    SpoofMethods, TimedOut, Timeout, TrimStrings, TrustHosts,
 };
 #[doc(inline)]
 pub use laravel_http::routing::{ValidateSignature, ValidateSignatureIgnoring};
+#[cfg(not(target_arch = "wasm32"))]
 #[doc(inline)]
 pub use laravel_http::session::PreventRequestForgery;

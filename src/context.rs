@@ -19,6 +19,7 @@
 //!
 //! See the [context guide](https://github.com/laravel/rust-framework/blob/0.x/docs/context.md).
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_core::context::*;
 #[doc(inline)]
 pub use laravel_core::context::{

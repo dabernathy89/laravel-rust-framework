@@ -2,7 +2,9 @@ use std::borrow::Cow;
 
 use crate::Result;
 
-use super::{Backend, Connection, Driver};
+use super::Driver;
+#[cfg(not(target_arch = "wasm32"))]
+use super::{Backend, Connection};
 
 /// A value to write into SQL as a literal with [`Connection::escape`].
 ///
@@ -69,6 +71,7 @@ numbers!(Unsigned: u8, u16, u32, u64);
 numbers!(Float: f32, f64);
 numbers!(Boolean: bool);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<DB: Backend> Connection<DB> {
     /// Write `value` as a SQL literal in this connection's dialect, for SQL that can't take a
     /// parameter, such as a column default in DDL.

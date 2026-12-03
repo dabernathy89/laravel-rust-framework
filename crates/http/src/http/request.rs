@@ -1,10 +1,10 @@
 use std::error::Error as StdError;
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 
 use axum::body::Body;
-use axum::extract::{ConnectInfo, FromRequest, OriginalUri};
+use axum::extract::{FromRequest, OriginalUri};
 use bytes::Bytes;
 use http::request::Parts;
 use http::{HeaderMap, Method, StatusCode, Uri, header};
@@ -574,10 +574,7 @@ impl Request {
     pub fn ip(&self) -> IpAddr {
         self.extension::<TrustedClient>()
             .map(|client| client.0)
-            .or_else(|| {
-                self.extension::<ConnectInfo<SocketAddr>>()
-                    .map(|info| info.0.ip().to_canonical())
-            })
+            .or_else(|| super::middleware::peer(&self.parts.extensions))
             .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
     }
 

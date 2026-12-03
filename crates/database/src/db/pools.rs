@@ -618,17 +618,7 @@ fn lazy_pools<DB: Backend>(entry: &Entry, endpoint: Option<&Endpoint>, mode: &Mo
             DB::NAME
         )));
     }
-    if config.max_connections == 0 {
-        return Err(crate::error::fail(
-            "database `max_connections` must be greater than zero",
-        ));
-    }
-    if config.time_precision > 6 {
-        return Err(crate::error::fail(format!(
-            "database `time_precision` must be 6 or less, not {}: databases keep at most microseconds",
-            config.time_precision
-        )));
-    }
+    super::validate_config(config)?;
 
     targets
         .into_iter()

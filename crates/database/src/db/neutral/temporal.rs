@@ -152,14 +152,18 @@ fn decode_error(index: usize, error: impl Into<sqlx::error::BoxDynError>) -> sql
 /// `23:17:41.123456`, `1999-12-31 23:17:41.5`, and `2024-02-29T17:47:41+00:00`, with 0, 3, 6, or 9
 /// fractional digits. Reads also accept a `T` or space between the date and time, minutes without
 /// seconds, and a `Z` or `+hh:mm` offset, which a timestamp applies and the others ignore.
-#[cfg(feature = "database-sqlite")]
-pub(super) mod sqlite {
+#[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
+pub(in crate::db) mod sqlite {
     use std::fmt::Write as _;
 
+    #[cfg(target_arch = "wasm32")]
+    use crate::db::durable_object::Row as SqliteRow;
     use jiff::civil::{Date, DateTime, Time};
     use jiff::tz::Offset;
     use jiff::{Span, Timestamp};
+    #[cfg(not(target_arch = "wasm32"))]
     use sqlx::sqlite::SqliteRow;
+    #[cfg(not(target_arch = "wasm32"))]
     use sqlx::{Row as _, TypeInfo as _, ValueRef as _};
 
     use crate::Result;
@@ -167,19 +171,19 @@ pub(super) mod sqlite {
 
     use super::super::row::native;
 
-    pub(in super::super) fn date(value: Date) -> String {
+    pub(in crate::db) fn date(value: Date) -> String {
         let mut text = String::new();
         write_date(&mut text, value);
         text
     }
 
-    pub(in super::super) fn time(value: Time, precision: u8) -> String {
+    pub(in crate::db) fn time(value: Time, precision: u8) -> String {
         let mut text = String::new();
         write_time(&mut text, value, precision);
         text
     }
 
-    pub(in super::super) fn datetime(value: DateTime, precision: u8) -> String {
+    pub(in crate::db) fn datetime(value: DateTime, precision: u8) -> String {
         let mut text = String::new();
         write_date(&mut text, value.date());
         text.push(' ');
@@ -187,7 +191,7 @@ pub(super) mod sqlite {
         text
     }
 
-    pub(in super::super) fn timestamp(value: Timestamp, precision: u8) -> String {
+    pub(in crate::db) fn timestamp(value: Timestamp, precision: u8) -> String {
         let value = Offset::UTC.to_datetime(super::truncate_timestamp(value, precision));
         let mut text = String::new();
         write_date(&mut text, value.date());
@@ -294,7 +298,14 @@ pub(super) mod sqlite {
     /// Unix seconds and nanoseconds from an INTEGER of seconds, or from a REAL Julian day number,
     /// which SQLite's own date and time functions return.
     fn number(row: &SqliteRow, index: usize) -> Result<Option<(i64, u32)>> {
-        match row.try_get_raw(index)?.type_info().name() {
+        let raw = row.try_get_raw(index)?;
+        #[cfg(target_arch = "wasm32")]
+        let kind = raw.type_name();
+        #[cfg(not(target_arch = "wasm32"))]
+        let ty = raw.type_info();
+        #[cfg(not(target_arch = "wasm32"))]
+        let kind = ty.name();
+        match kind {
             "INTEGER" => Ok(Some((row.try_get_unchecked(index)?, 0))),
             "REAL" => julian(row.try_get_unchecked(index)?).map(Some),
             _ => Ok(None),

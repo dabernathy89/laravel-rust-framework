@@ -34,27 +34,38 @@
 //! enabled driver. [`connection_for`] returns a [`Connection`] for one `SQLx` backend, for code that
 //! needs the native driver.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod commands;
+#[cfg(not(target_arch = "wasm32"))]
 mod provider;
+#[cfg(not(target_arch = "wasm32"))]
 mod seed;
 
 pub(crate) use laravel_database::db::*;
 #[doc(hidden)]
 pub use laravel_database::db::{
-    __DeserializeOwned, __Migration, __Seeder, __Serialize, __Step, __StepFuture, __decode_enum,
-    __query_default_connection, __seed, Seeders, values,
+    __DeserializeOwned, __Migration, __Serialize, __Step, __StepFuture, __decode_enum, __query_default_connection,
+    values,
 };
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub use laravel_database::db::{__Seeder, __seed, Seeders};
 #[doc(inline)]
 pub use laravel_database::db::{
-    AfterCommitError, AnyConnection, AnyQuery, AnyQueryResult, AnyResultSet, AnyRow, AnyTransaction, Backend, Binding,
-    Builder, ColumnIndex, Condition, Connection, DatabaseManager, Decode, Direction, Driver, Embed, EncodedJson, Expr,
-    FromRow, InOrderOfColumn, IntoColumn, IntoCondition, IntoExpr, IntoList, IntoRows, IntoSelections, IntoUpdates,
-    Json, JsonElement, Literal, Migrations, MultipleRecordsFound, Nullable, Order, OrderColumn, Query, QueryError,
-    QueryInfo, Raw, RecordNotFound, ResultSet, SchemaDumps, Search, Selection, Source, Sql, Transaction, Value, Values,
-    Vector, after_commit, all, any, begin, col, connection, connection_for, default_connection, default_connection_for,
-    excluded, exists, expr, is_check_violation, is_foreign_key_violation, is_lost_connection, is_unique_violation,
-    listen, manager, query, random, raw, schema, search, seeder, sqlx, sub, table, transaction,
-    transaction_with_attempts, union, union_all, using_connection, vector,
+    AfterCommitError, AnyConnection, AnyQuery, AnyQueryResult, AnyResultSet, AnyRow, AnyTransaction, Builder,
+    ColumnIndex, Condition, DatabaseManager, Decode, Direction, Driver, Embed, EncodedJson, Expr, FromRow,
+    InOrderOfColumn, IntoColumn, IntoCondition, IntoExpr, IntoList, IntoRows, IntoSelections, IntoUpdates, Json,
+    JsonElement, Literal, Migrations, MultipleRecordsFound, Nullable, Order, OrderColumn, Raw, RecordNotFound, Search,
+    Selection, Source, Sql, Value, Values, Vector, after_commit, all, any, col, connection, default_connection,
+    excluded, exists, expr, is_check_violation, is_foreign_key_violation, is_unique_violation, manager, query, random,
+    raw, schema, search, sqlx, sub, table, transaction, union, union_all, vector,
+};
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(inline)]
+pub use laravel_database::db::{
+    Backend, Binding, Connection, Query, QueryError, QueryInfo, ResultSet, SchemaDumps, Transaction, begin,
+    connection_for, default_connection_for, is_lost_connection, listen, seeder, transaction_with_attempts,
+    using_connection,
 };
 /// A struct whose fields are columns of a model's table, re-exported here beside its derive.
 #[doc(inline)]
@@ -121,8 +132,12 @@ pub use laravel_rust_database_macros::migrations;
 /// `build.rs` print `cargo::rerun-if-changed=database/schema`, as the
 /// [migrations guide](https://github.com/laravel/rust-framework/blob/0.x/docs/migrations.md#squashing-migrations)
 /// shows.
+#[cfg(not(target_arch = "wasm32"))]
 pub use laravel_rust_database_macros::schema;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::commands::register as register_commands;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::provider::DatabaseServiceProvider;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::seed::register as register_seed_command;
