@@ -1,14 +1,19 @@
 //! Query diagnostics, listeners, guards, error context, and error classification helpers.
 
 use std::panic::Location;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::Result;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::error::ErrorInternals as _;
 use crate::time::ExactDuration;
 
+use super::Driver;
 use super::driver::DatabaseError;
-use super::{Connection, DatabaseManager, Driver, Entry};
+#[cfg(not(target_arch = "wasm32"))]
+use super::{Connection, DatabaseManager, Entry};
 
 /// A bound value as query listeners see it.
 ///
@@ -49,6 +54,7 @@ pub struct QueryInfo {
     pub location: &'static Location<'static>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl QueryInfo {
     /// The query's error, located where the application built the query.
     pub(super) fn error(&self, error: DatabaseError) -> crate::Error {
@@ -131,11 +137,15 @@ fn summary(error: &(dyn std::error::Error + 'static)) -> Option<crate::foundatio
 
 inventory::submit! { crate::foundation::telemetry::Summarizer(summary) }
 
+#[cfg(not(target_arch = "wasm32"))]
 type Listener = Arc<dyn Fn(&QueryInfo) + Send + Sync>;
+#[cfg(not(target_arch = "wasm32"))]
 type Before = Arc<dyn Fn(&QueryInfo) -> Result<()> + Send + Sync>;
+#[cfg(not(target_arch = "wasm32"))]
 type BeforeTransaction = Arc<dyn Fn(&str, usize) -> Result<()> + Send + Sync>;
 
 #[derive(Default)]
+#[cfg(not(target_arch = "wasm32"))]
 struct Hooks {
     listeners: Vec<Listener>,
     before: Vec<Before>,
@@ -143,8 +153,10 @@ struct Hooks {
 }
 
 #[derive(Default)]
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct Diagnostics(Mutex<Hooks>);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Diagnostics {
     fn hooks(&self) -> MutexGuard<'_, Hooks> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -163,6 +175,7 @@ impl Diagnostics {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Entry {
     pub(super) fn before_transaction(&self, level: usize) -> Result<()> {
         for callback in self.hooks(|hooks| &hooks.before_transaction) {
@@ -192,6 +205,7 @@ impl Entry {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl DatabaseManager {
     /// Call `callback` before every connection begins a transaction or savepoint. Returning an error
     /// stops the transaction from beginning and returns that error.
@@ -214,6 +228,7 @@ impl DatabaseManager {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Connection {
     /// Call `callback` before this connection begins a transaction or savepoint. See
     /// [`DatabaseManager::before_starting_transaction`].

@@ -133,7 +133,7 @@ macro_rules! dispatch_row {
             DriverRow::Postgres($inner) => $body,
             #[cfg(feature = "database-mysql")]
             DriverRow::MySql($inner) => $body,
-            #[cfg(feature = "database-sqlite")]
+            #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
             DriverRow::Sqlite($inner) => $body,
         }
     };
@@ -276,7 +276,7 @@ impl Decode for u64 {
         match &row.0 {
             #[cfg(feature = "database-mysql")]
             DriverRow::MySql(row) => row.decode_u64(index),
-            #[cfg(any(feature = "database-postgres", feature = "database-sqlite"))]
+            #[cfg(any(feature = "database-postgres", feature = "database-sqlite", target_arch = "wasm32"))]
             _ => Ok(Self::try_from(i64::decode(row, index)?)?),
         }
     }
@@ -326,7 +326,7 @@ impl Decode for crate::db::Vector {
             DriverRow::Postgres(row) => Ok(row.decode_vector(index)?.into()),
             #[cfg(feature = "database-mysql")]
             DriverRow::MySql(row) => Ok(row.decode_vector(index)?.into()),
-            #[cfg(feature = "database-sqlite")]
+            #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
             DriverRow::Sqlite(_) => Err(crate::error::fail("SQLite has no vector columns")),
         }
     }

@@ -15,4 +15,5 @@
 
 #[doc(inline)]
 pub use laravel_core::lottery::Lottery;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_core::lottery::*;

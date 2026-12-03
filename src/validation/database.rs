@@ -2,13 +2,13 @@ use std::panic::Location;
 
 use futures_util::future::BoxFuture;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use super::messages::{Message, MessageInternals as _};
 use super::{DatabaseRule, Field, FieldInternals as _, InputValue, Rule, RuleInternals as _};
-use crate::db::AssertSqlSafe;
-use crate::db::identifier::{is_identifier_path, quote};
+use crate::db::identifier::is_identifier_path;
 use crate::db::{self, Condition, Driver, Expr, IntoCondition, IntoExpr, col};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::db::{AssertSqlSafe, identifier::quote};
 use crate::error::ErrorInternals as _;
 use crate::http::Request;
 use crate::model::Model;
@@ -102,6 +102,7 @@ fn route_model_key<'r, P: Model + RouteModel>(
 /// Where a [`Unique`] rule finds the ID of the row it skips.
 #[derive(Clone, Debug)]
 enum Ignore {
+    #[cfg(not(target_arch = "wasm32"))]
     User,
     Route(String, RouteModelKey),
     Id(db::Value<'static>),
@@ -111,6 +112,7 @@ enum Ignore {
 /// it matches integer, UUID, and text keys. It compares a typed ID, and a route model's key, with the
 /// column directly.
 enum Ignored {
+    #[cfg(not(target_arch = "wasm32"))]
     Text(String),
     Value(db::Value<'static>),
     Key(Expr),
@@ -151,6 +153,7 @@ impl Unique {
     ///
     /// When the session guard finds users with [`model::Users`](crate::model::Users), the rule
     /// finds the row by the user model's key column. Otherwise, it finds the row by `id`.
+    #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
     pub fn ignore_user(mut self) -> Self {
         self.ignore = Some(Ignore::User);
@@ -241,6 +244,7 @@ impl Unique {
         let ignored = match &self.ignore {
             None => None,
             Some(Ignore::Id(id)) => Some((named.unwrap_or("id"), Ignored::Value(id.clone()))),
+            #[cfg(not(target_arch = "wasm32"))]
             Some(Ignore::User) => crate::auth::user_id(field.request("unique")?)
                 .await?
                 .map(|(id, column)| id_text(&id).map(|id| (named.unwrap_or(column), Ignored::Text(id))))
@@ -379,6 +383,7 @@ impl Lookup {
             return Ok(false);
         }
         let skipped = ignored.and_then(|(column, ignored)| match ignored {
+            #[cfg(not(target_arch = "wasm32"))]
             Ignored::Text(id) => {
                 let id = db::Value::Text(Some(id.into()));
                 holds(driver, &id).then(|| text(driver, column).is_distinct_from(id))
@@ -403,6 +408,7 @@ impl Lookup {
 }
 
 /// A column cast to text, so an ID from the request matches integer, UUID, and text keys.
+#[cfg(not(target_arch = "wasm32"))]
 fn text(driver: Driver, column: &str) -> Expr {
     let text = match driver {
         Driver::MySql | Driver::MariaDb => "char",
@@ -450,7 +456,10 @@ fn is_null(value: &db::Value<'_>) -> bool {
     )
 }
 
-fn id_text(id: &Value) -> crate::Result<String> {
+#[cfg(not(target_arch = "wasm32"))]
+fn id_text(id: &serde_json::Value) -> crate::Result<String> {
+    use serde_json::Value;
+
     match id {
         Value::String(id) => Ok(id.clone()),
         Value::Number(id) => Ok(id.to_string()),

@@ -1,0 +1,23 @@
+name = "laravel-durable-object-example"
+main = "build/index.js"
+compatibility_date = "2026-12-03"
+
+[vars]
+APP_URL = "http://localhost:8787"
+
+[build]
+command = "worker-build --release"
+
+[[durable_objects.bindings]]
+name = "NOTEBOOKS"
+class_name = "Notebook"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Notebook"]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true

@@ -36,8 +36,19 @@ pub fn now() -> ZonedDateTime {
     utc(Context::expect("laravel::now()").clock().now())
 }
 
+fn wall_time() -> SystemTime {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        SystemTime::now()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        UNIX_EPOCH + Duration::from_millis(js_sys::Date::now() as u64)
+    }
+}
+
 pub fn system_now() -> SystemTime {
-    Context::current().map_or_else(SystemTime::now, |context| context.clock().now())
+    Context::current().map_or_else(wall_time, |context| context.clock().now())
 }
 
 /// [`system_now`] as a [`Timestamp`].
@@ -69,7 +80,7 @@ pub struct Clock {
 impl Clock {
     pub fn now(&self) -> SystemTime {
         match self.stopped_at.load(Ordering::Relaxed) {
-            0 => SystemTime::now(),
+            0 => wall_time(),
             stored => UNIX_EPOCH + Duration::from_nanos(stored - 1),
         }
     }

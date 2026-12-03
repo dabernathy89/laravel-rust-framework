@@ -29,20 +29,24 @@
 //! Tests import [`laravel::testing::prelude`](crate::testing::prelude) instead, which
 //! adds the test clients' traits.
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::auth::{Authenticated, Authorizable};
 pub use crate::container::Inject;
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::feature::{HasFeatures, OptionalFeatures as _};
 pub use crate::foundation::Application;
 pub use crate::http::{IntoResponse, Json, Query, Redirect, Request, Response, StatusCode, redirect};
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub use crate::model::{ModelList as _, MorphRelation as _, Relation as _};
 pub use crate::routing::{Params, Router};
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::session::Session;
 pub use crate::str::Str;
 pub use crate::time::{Dates, ToSpan};
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub use crate::validation::DatabaseRules;
 pub use crate::validation::Valid;
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::view::{data, view};
 pub use crate::{Enum, ErrorContext, Newtype, OrAbort};
 #[doc(inline)]

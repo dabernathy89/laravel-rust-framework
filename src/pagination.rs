@@ -26,7 +26,7 @@
 //! numbers and links. To learn how to render the links and paginate for Inertia, read the
 //! [pagination guide](https://github.com/laravel/rust-framework/blob/0.x/docs/pagination.md).
 
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 #[doc(inline)]
 pub use laravel_database::pagination::{CursorPaginator, IntoCursor, Paginate};
 #[doc(inline)]

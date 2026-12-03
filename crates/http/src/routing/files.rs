@@ -23,6 +23,7 @@ pub struct Routing {
 
 impl Routing {
     /// Register web routes, such as pages and forms, which run within the `web` middleware group.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn web(&mut self, routes: impl FnOnce(&mut Router) + 'static) -> &mut Self {
         self.files.push((Some(Group::Web), Box::new(routes)));
         self

@@ -133,12 +133,12 @@
 //! `500`. `ignore = user` and `current_password` read the session guard's user. On a route that has
 //! neither a session nor a request guard, they fail with a `500` whose message names the fix.
 
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 mod database;
 
 #[doc(hidden)]
 pub use laravel_http::validation::invalid;
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub(crate) use laravel_http::validation::*;
 #[doc(inline)]
 pub use laravel_http::validation::{
@@ -254,9 +254,9 @@ pub use laravel_http::validation::{
 pub use laravel_rust_validation_macros::Validate;
 
 #[doc(hidden)]
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub use self::database::{__exists_field, __unique_field};
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub use self::database::{DatabaseRules, Exists, Unique};
 
 #[doc(hidden)]
@@ -269,6 +269,6 @@ pub mod __private {
     pub use laravel_http::validation::{Lenient, Schema};
     pub use laravel_rust_validation_macros::QueryInput;
 
-    #[cfg(feature = "database")]
+    #[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
     pub use super::database::{RouteCondition, route_key};
 }

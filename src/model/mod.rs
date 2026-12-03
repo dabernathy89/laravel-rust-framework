@@ -35,8 +35,10 @@
 //! [relationships guide](https://github.com/laravel/rust-framework/blob/0.x/docs/model-relationships.md).
 
 mod route;
+#[cfg(not(target_arch = "wasm32"))]
 mod users;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_database::model::*;
 #[doc(hidden)]
 pub use laravel_database::model::{
@@ -637,6 +639,8 @@ pub use laravel_rust_model_macros::update;
 pub use self::route::{
     __RouteScope, __Side, __bind, __find_by_route_key, __find_in_route, __route_field, __scope_owned, __scope_through,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::users::Users;
 #[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::queue::models::__RowIsGone;

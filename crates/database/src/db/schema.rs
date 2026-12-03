@@ -249,6 +249,7 @@ impl<'a> Schema<'a> {
                  `db::default_connection()?.schema()`",
             ));
         };
+        #[cfg(not(target_arch = "wasm32"))]
         let joined = connection.joined(None)?.is_some();
         match connection.driver() {
             #[cfg(feature = "database-postgres")]
@@ -271,7 +272,7 @@ impl<'a> Schema<'a> {
             }
             #[cfg(feature = "database-sqlite")]
             Driver::Sqlite if !joined => without_checks(connection, Verify::References, callback).await,
-            #[cfg(feature = "database-sqlite")]
+            #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
             Driver::Sqlite => {
                 let checks = ("PRAGMA defer_foreign_keys = ON", "PRAGMA defer_foreign_keys = OFF");
                 in_transaction(connection, checks, Verify::References, callback).await
@@ -427,6 +428,7 @@ pub(super) async fn transaction<T>(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verify {
     References,
+    #[cfg(not(target_arch = "wasm32"))]
     Nothing,
 }
 
@@ -476,6 +478,7 @@ async fn in_transaction<T>(
 }
 
 /// Run `callback` in `tx`, then commit, or roll back after an error.
+#[cfg(not(target_arch = "wasm32"))]
 async fn finish<T>(
     mut tx: Transaction<'static>,
     verify: Verify,

@@ -56,6 +56,7 @@
 
 #[doc(hidden)]
 pub use laravel_http::errors::__Status;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_http::errors::*;
 #[doc(inline)]
 pub use laravel_http::errors::{Errors, Status};

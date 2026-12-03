@@ -31,7 +31,7 @@
 //! application refuses to start. The startup error lists every invalid variable at once. To learn
 //! more, check out the [configuration guide](https://github.com/laravel/rust-framework/blob/0.x/docs/configuration.md).
 
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 #[doc(inline)]
 pub use laravel_core::config::database;
 #[cfg(feature = "inertia")]
@@ -40,6 +40,7 @@ pub use laravel_core::config::inertia;
 #[cfg(feature = "opentelemetry")]
 #[doc(inline)]
 pub use laravel_core::config::opentelemetry;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_core::config::*;
 #[doc(hidden)]
 pub use laravel_core::config::{__Builtin, __Minutes, __Registration, __Seconds, __configure, __split};

@@ -16,6 +16,7 @@ use http::Method;
 use indexmap::IndexMap;
 use serde::Serialize;
 use tower::ServiceExt;
+#[cfg(not(target_arch = "wasm32"))]
 use tower_http::services::ServeDir;
 
 use super::assets::{Assets, ServeAssets};
@@ -210,6 +211,7 @@ impl RouteTable {
     }
 
     /// The URIs of the routes a handler handles.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn uris_of(&self, handler: HandlerId) -> impl Iterator<Item = &str> {
         self.indexes(handler).map(|index| self.routes[index].uri.as_str())
     }
@@ -760,9 +762,13 @@ fn compile_fallback<B: BoundaryLayer>(
         fallback.fallback_service(root_fallback.unwrap_or_else(|| axum::routing::get(not_found).fallback(not_found)));
 
     let unmatched = serving.unmatched;
+    let static_files = ServeAssets { assets, fallback };
+    #[cfg(target_arch = "wasm32")]
+    let _ = public_path;
+    #[cfg(not(target_arch = "wasm32"))]
     let static_files = ServeDir::new(public_path)
         .call_fallback_on_method_not_allowed(true)
-        .fallback(ServeAssets { assets, fallback });
+        .fallback(static_files);
 
     axum::routing::any(move |request: axum::extract::Request| {
         let static_files = static_files.clone();

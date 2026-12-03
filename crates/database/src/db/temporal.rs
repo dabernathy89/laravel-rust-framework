@@ -25,7 +25,7 @@ const fn step(precision: u8) -> u32 {
 /// `23:17:41.123456`, `1999-12-31 23:17:41.5`, and `2024-02-29T17:47:41+00:00`, with 0, 3, 6, or 9
 /// fractional digits. Reads also accept a `T` or space between the date and time, minutes without
 /// seconds, and a `Z` or `+hh:mm` offset, which a timestamp applies and the others ignore.
-#[cfg(feature = "database-sqlite")]
+#[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
 pub(crate) mod sqlite {
     use std::fmt::Write as _;
 
@@ -34,7 +34,7 @@ pub(crate) mod sqlite {
     use jiff::{Span, Timestamp};
 
     use crate::Result;
-    use crate::db::driver::sqlite::{SqliteCell, SqliteRow};
+    use crate::db::driver::sqlite_row::{SqliteCell, SqliteRow};
     use crate::error::fail;
 
     pub(crate) fn date(value: Date) -> String {

@@ -57,6 +57,7 @@
 //! | `inertia` (default) | [Inertia](https://inertiajs.com) pages, in `laravel::inertia` |
 //! | `minijinja` (default) | `.html` views in Jinja's syntax, rendered by MiniJinja |
 //! | `database-sqlite`, `database-postgres`, `database-mysql` | Database connections for each driver, in `laravel::db`, and models in `laravel::model` |
+//! | `durable-object` | Cloudflare Durable Objects with per-object SQLite storage on WebAssembly |
 //! | `redis` | Redis connections, in `laravel::redis`, and the `redis` cache store, session driver, and queue driver |
 //! | `s3` | S3-compatible file storage |
 //! | `sqs` | The `sqs` and `cloud` queue drivers |
@@ -82,56 +83,89 @@ extern crate self as laravel;
 ))]
 compile_error!("enable a database driver feature: `database-sqlite`, `database-postgres` or `database-mysql`");
 
+#[cfg(all(target_arch = "wasm32", not(feature = "durable-object")))]
+compile_error!("enable the `durable-object` feature when building Laravel for WebAssembly");
+
+#[cfg(all(target_arch = "wasm32", feature = "durable-object"))]
+#[path = "foundation/durable_object.rs"]
+pub mod foundation;
+
+#[cfg(not(target_arch = "wasm32"))]
 pub mod auth;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod broadcast;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod cache;
 pub mod config;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod console;
 pub mod container;
 pub mod context;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod cookie;
 pub mod crypt;
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub mod db;
 pub mod embed;
 pub mod errors;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod event;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod feature;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod foundation;
 pub mod hash;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod head;
 pub mod http;
 #[cfg(feature = "inertia")]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod inertia;
 pub mod lottery;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod mail;
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 pub mod model;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod notification;
 pub mod numeric;
 pub mod pagination;
 pub mod prelude;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod process;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod queue;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod rate_limit;
 #[cfg(feature = "redis")]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod redis;
 pub mod routing;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod schedule;
 #[cfg(feature = "search")]
+#[cfg(not(target_arch = "wasm32"))]
 pub mod search;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod session;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod slack;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod sms;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod storage;
 pub mod str;
 pub mod stream;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod task;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod testing;
 pub mod time;
 pub mod url;
 pub mod validation;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod view;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod workflow;
 
 #[cfg(test)]
@@ -148,11 +182,14 @@ pub use laravel_core::{
     Error, ErrorContext, OrAbort, Result, abort, abort_if, abort_unless, abort_with, now, once, once_for, report,
     resolve,
 };
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 #[doc(hidden)]
 pub use laravel_database::{__column_names, __db_values, __model_joined};
 #[doc(hidden)]
-pub use laravel_http::{__invalid, __view_data};
+pub use laravel_http::__invalid;
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub use laravel_http::__view_data;
 /// Embed a directory's files in the binary as an [`Embedded`](embed::Embedded).
 ///
 /// The path is relative to the crate's `Cargo.toml`, as in `laravel::embed!("resources/views")`.
@@ -264,6 +301,7 @@ pub use laravel_rust_http_macros::query;
 ///
 /// Importing `laravel::notification` brings in both this attribute and the module. The
 /// [`notification`](mod@notification) module documents the methods a notification may define.
+#[cfg(not(target_arch = "wasm32"))]
 pub use laravel_rust_queue_macros::notification;
 
 /// Derive support for a fieldless enum as a model column, a form field, and a query value.
@@ -347,14 +385,14 @@ pub use laravel_rust_database_macros::Newtype;
 
 /// Expands to its input when the `database` feature is on, and to nothing otherwise, so derives
 /// such as [`Enum`] emit their database impls only in applications that have a database.
-#[cfg(feature = "database")]
+#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __database {
     ($($item:tt)*) => { $($item)* };
 }
 
-#[cfg(not(feature = "database"))]
+#[cfg(not(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object"))))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __database {
@@ -362,6 +400,7 @@ macro_rules! __database {
 }
 
 pub use crate::foundation::Application;
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::view::view;
 /// Remember an async function's result for the rest of the [context](crate::context::Context),
 /// keyed by its arguments.
