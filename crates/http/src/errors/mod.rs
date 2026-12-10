@@ -18,11 +18,11 @@ use serde_json::{Value, json};
 use self::report::PendingError;
 use crate::error::{Error, ErrorInternals as _};
 use crate::http::{IntoStatusCode, Request, StatusCode};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::rate_limit::TooManyAttempts;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::rate_limit::TooManyAttemptsInternals as _;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::session::TokenMismatch;
 
 #[cfg(feature = "inertia")]
@@ -133,9 +133,9 @@ impl Errors {
             responders: Vec::new(),
             dont_flash: Vec::new(),
         };
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         let mut errors = errors;
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         errors.respond(|mut response, error, _request| {
             if let Some(limited) = error.downcast_ref::<TooManyAttempts>() {
                 append_missing(&limited.headers(), response.headers_mut(), &[]);
@@ -477,7 +477,7 @@ impl ErrorHandler {
             return (pages.0)(status, &message);
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         if let Some(page) = error_view(status, &message) {
             return crate::http::IntoResponse::into_response((status, page)).into_http();
         }
@@ -502,7 +502,7 @@ fn origin(error: &Error) -> Option<(&str, u32)> {
     Some((&location.file, location.line))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn error_view(status: StatusCode, message: &str) -> Option<crate::view::Html> {
     crate::context::Context::current()?;
 

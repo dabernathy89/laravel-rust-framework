@@ -3,7 +3,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use axum::extract::ConnectInfo;
 use http::HeaderName;
 use ipnet::IpNet;
@@ -47,13 +47,13 @@ const FORWARDED_HEADERS: [&str; 6] = [
 pub struct InvalidProxy(String);
 
 pub(crate) fn peer(extensions: &http::Extensions) -> Option<IpAddr> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|info| info.0.ip().to_canonical())
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     {
         let _ = extensions;
         None

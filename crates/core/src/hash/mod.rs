@@ -9,10 +9,10 @@ use bcrypt::{HashParts, Version};
 use crate::context::{Context, Internals};
 use crate::error::Error;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use tokio::task::spawn_blocking as run_bcrypt;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 fn run_bcrypt<T>(work: impl FnOnce() -> T) -> std::future::Ready<Result<T, std::convert::Infallible>> {
     std::future::ready(Ok(work()))
 }

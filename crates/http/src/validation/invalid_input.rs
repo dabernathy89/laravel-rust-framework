@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use crate::context::Internals;
 use crate::error::Error;
 use crate::errors::Status;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::http::Redirect;
 use crate::http::Request;
 use crate::http::input::{InputObject, InputValue};
@@ -201,7 +201,7 @@ pub(crate) fn render(error: &Error, request: &Request, status: StatusCode) -> Op
         let body = serde_json::json!({ "message": error.to_string(), "errors": invalid });
         return Some((status, axum::Json(body)).into_response());
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     if status == StatusCode::UNPROCESSABLE_ENTITY && request.session().is_ok() {
         let input = crate::context::Context::current()
             .and_then(|context| context.request()?.form_input())

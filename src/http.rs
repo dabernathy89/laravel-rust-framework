@@ -22,7 +22,6 @@
 
 pub mod middleware;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use laravel_http::http::*;
 #[doc(hidden)]
 pub use laravel_http::http::{__MiddlewareResult, __extract};
@@ -32,7 +31,7 @@ pub use laravel_http::http::{
     Method, Middleware, MiddlewareConfig, MiddlewareGroup, Next, NoContent, Redirect, Request, RequestId, Response,
     Sender, StatusCode, Streamed, UploadedFile, header, layer, redirect,
 };
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 #[doc(inline)]
 pub use laravel_http::http::{Download, File, PendingStore, client, sse};
 #[doc(inline)]

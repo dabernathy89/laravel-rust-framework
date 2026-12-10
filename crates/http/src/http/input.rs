@@ -1115,7 +1115,7 @@ fn insert(target: &mut Value, segment: String, mut rest: impl Iterator<Item = St
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn get<'a>(input: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
     let mut segments = path.split('.');
     let mut value = input.get(segments.next()?)?;

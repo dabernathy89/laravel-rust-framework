@@ -10,7 +10,7 @@ pub(super) mod pipeline;
 mod proxies;
 mod security;
 mod spoofing;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod throttle;
 
 pub use self::cache::CacheHeaders;
@@ -24,5 +24,5 @@ pub use self::proxies::TrustProxies;
 pub(crate) use self::proxies::{TrustedClient, peer};
 pub use self::security::SecurityHeaders;
 pub use self::spoofing::SpoofMethods;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::throttle::Throttle;

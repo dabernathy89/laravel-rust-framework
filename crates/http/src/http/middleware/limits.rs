@@ -360,16 +360,16 @@ pub struct EnforceService<S> {
     inner: S,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use tokio::time::sleep;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 type Sleep = tokio::time::Sleep;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 type Sleep = dyn Future<Output = ()> + Send;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) async fn sleep(mut after: Duration) {
     // Workers timers take a signed 32-bit number of milliseconds.
     const LONGEST: Duration = Duration::from_millis(i32::MAX as u64);

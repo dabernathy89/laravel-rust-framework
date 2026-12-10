@@ -16,7 +16,7 @@ use crate::error::Result;
 use crate::errors::Errors;
 use crate::http::MiddlewareConfig;
 use crate::routing::Routing;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::{
     console::Commands,
     event::Dispatcher,
@@ -65,7 +65,7 @@ use crate::{
 ///     });
 /// }
 /// ```
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub struct Registrar {
     pub(crate) services: Bindings,
     pub(crate) events: Dispatcher,
@@ -99,7 +99,7 @@ pub struct Registrar {
 }
 
 /// Registers the services available to this Durable Object.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub struct Registrar {
     pub(crate) services: Bindings,
     pub(crate) routing: Routing,
@@ -109,7 +109,7 @@ pub struct Registrar {
     discovered_crates: HashSet<String>,
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 impl Registrar {
     pub(crate) fn new(config: Arc<Config>) -> Self {
         Self {
@@ -123,8 +123,8 @@ impl Registrar {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Registrar {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn new(config: Arc<Config>) -> Self {
         Self {
             views: ViewConfig::new(&config),
@@ -158,33 +158,45 @@ impl Registrar {
     }
 
     /// Register a runtime part to be stored in `App::parts` when the application is assembled.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn part<T: Send + Sync + 'static>(&mut self, value: T) -> &mut Self {
         self.parts.insert(value);
         self
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) const fn provider(&mut self, provider: Option<&'static str>) {
         self.services.provider = provider;
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn is_bound<T: ?Sized + 'static>(&self) -> bool {
         self.services.is_bound::<T>()
     }
 
+    /// Returns the application's final configuration, after every config file has run.
+    #[must_use]
+    pub fn config(&self) -> &Config {
+        self.services.config()
+    }
+
     /// Returns the event dispatcher, to register listeners. These listeners register before the
     /// application's discovered listeners and its `with_events` callbacks.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn events(&mut self) -> &mut Dispatcher {
         &mut self.events
     }
 
     /// Returns the session drivers, to register a named session factory. Only the configured
     /// driver's factory runs, when a request first uses the session.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn sessions(&mut self) -> &mut Drivers {
         &mut self.sessions
     }
 
     /// Returns the feature store drivers, to register a named driver. Only the configured driver's
     /// factory runs, when the application boots.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn features(&mut self) -> &mut crate::feature::Drivers {
         &mut self.features
     }
@@ -203,6 +215,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn cache(&mut self) -> &mut crate::cache::Drivers {
         &mut self.cache
     }
@@ -232,6 +245,7 @@ impl Registrar {
     /// }
     /// ```
     #[cfg(feature = "search")]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn search(&mut self) -> &mut crate::search::Drivers {
         &mut self.search
     }
@@ -276,6 +290,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn workflow(&mut self) -> &mut crate::workflow::Drivers {
         &mut self.workflow
     }
@@ -304,6 +319,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn mail(&mut self) -> &mut crate::mail::Drivers {
         &mut self.mail
     }
@@ -336,6 +352,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn social(&mut self) -> &mut crate::auth::social::Drivers {
         &mut self.social
     }
@@ -343,24 +360,46 @@ impl Registrar {
     /// Returns the queue drivers, to register a named driver. The driver's factory creates the
     /// driver of each connection that uses it, when a job is first pushed to the connection or a
     /// worker first works it. See [`Drivers`](crate::queue::Drivers) for writing a driver.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn queue(&mut self) -> &mut crate::queue::Drivers {
         &mut self.queue
     }
 
+    /// Returns the routing definition, to register routes and package assets. These register
+    /// before the application's routing callbacks.
+    pub const fn routing(&mut self) -> &mut Routing {
+        &mut self.routing
+    }
+
+    /// Returns the middleware configuration. Changes made here apply before the application's
+    /// middleware callbacks.
+    pub const fn middleware(&mut self) -> &mut MiddlewareConfig {
+        &mut self.middleware
+    }
+
     /// Returns the view configuration, to register view engines, namespaces, and shared data.
     /// These register before the application's view callbacks.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn views(&mut self) -> &mut ViewConfig {
         &mut self.views
     }
 
     /// Returns the log layers, to register `tracing` layers. These register before the
     /// application's logging callbacks.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn logging(&mut self) -> &mut LogLayers {
         &mut self.logging
     }
 
+    /// Returns the error configuration, to register how errors are reported and rendered.
+    /// These register before the application's error callbacks.
+    pub const fn errors(&mut self) -> &mut Errors {
+        &mut self.errors
+    }
+
     /// Returns the head configuration, to set head defaults and error page metadata. The
     /// application's head callbacks run later, so their settings win.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn head(&mut self) -> &mut HeadConfig {
         &mut self.head
     }
@@ -388,6 +427,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn commands(&mut self) -> &mut Commands {
         &mut self.commands
     }
@@ -406,6 +446,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn schedule(&mut self) -> &mut Schedule {
         &mut self.schedule
     }
@@ -425,34 +466,9 @@ impl Registrar {
     ///     }
     /// }
     /// ```
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub const fn ticks(&mut self) -> &mut Ticks {
         &mut self.ticks
-    }
-}
-
-impl Registrar {
-    /// Returns the application's final configuration, after every config file has run.
-    #[must_use]
-    pub fn config(&self) -> &Config {
-        self.services.config()
-    }
-
-    /// Returns the routing definition, to register routes and package assets. These register
-    /// before the application's routing callbacks.
-    pub const fn routing(&mut self) -> &mut Routing {
-        &mut self.routing
-    }
-
-    /// Returns the middleware configuration. Changes made here apply before the application's
-    /// middleware callbacks.
-    pub const fn middleware(&mut self) -> &mut MiddlewareConfig {
-        &mut self.middleware
-    }
-
-    /// Returns the error configuration, to register how errors are reported and rendered.
-    /// These register before the application's error callbacks.
-    pub const fn errors(&mut self) -> &mut Errors {
-        &mut self.errors
     }
 
     /// Returns the migrations, to register a package's migrations. They run with the application's
@@ -468,7 +484,7 @@ impl Registrar {
     ///     }
     /// }
     /// ```
-    #[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
+    #[cfg(feature = "database")]
     pub const fn migrations(&mut self) -> &mut crate::db::Migrations {
         &mut self.migrations
     }
@@ -709,7 +725,7 @@ impl Registrar {
     /// ```
     pub fn discover(&mut self, crate_name: &str) -> &mut Self {
         self.discover_services(crate_name);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         {
             self.events.discover(crate_name);
             self.commands.discover(crate_name);

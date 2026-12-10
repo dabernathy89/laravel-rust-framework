@@ -1,43 +1,43 @@
 //! Raw SQL queries, streaming cursors, result sets, and OTel SQL span instrumentation.
 
 use std::fmt;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::sync::Arc;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
 use futures_util::TryStreamExt as _;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use tracing::Instrument as _;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::context::Internals as _;
 use crate::error::ErrorInternals as _;
 use crate::{Error, Result};
 
 use super::driver::DriverResult;
-#[cfg(any(feature = "database-mysql", feature = "database-sqlite", target_arch = "wasm32"))]
+#[cfg(any(feature = "database-mysql", feature = "database-sqlite"))]
 use super::driver::LastInsertId;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::driver::{DatabaseError, DriverConn};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::pools::Lease;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::routing::RoutingState;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::transaction::{Holder, Locked, Pinned};
 use super::{Binding, Decode, Driver, FromRow, Row, SqlSafeStr, SqlStr, Value};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::{Connection, Entry, QueryInfo};
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) enum Source<'c> {
     Connection(Connection),
     Transaction {
@@ -49,33 +49,33 @@ pub(super) enum Source<'c> {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum Session {
     Pooled(Lease),
     Transaction(Locked),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum CursorExecution {
     Streaming(Session),
     Declared(Declared),
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod durable_object;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(super) use durable_object::Source;
 
 enum QueryOp {
     Select,
     ColumnNames,
     SelectOne,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     ResultSets,
     Statement,
     Unprepared,
     Returning {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         insert: bool,
         limit: usize,
     },
@@ -86,18 +86,18 @@ enum QueryOutput {
     Rows(Vec<Row>),
     ColumnNames(Vec<String>),
     Row(Option<Row>),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     ResultSets(Vec<ResultSet>),
     Result(QueryResult),
     Returning {
         rows: Vec<Row>,
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         modified: bool,
     },
     Affected(u64),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl QueryOp {
     const fn is_read(&self) -> bool {
         matches!(
@@ -171,7 +171,7 @@ impl QueryOp {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Session {
     const fn in_transaction(&self) -> bool {
         match self {
@@ -207,7 +207,7 @@ impl Session {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Source<'_> {
     fn driver(&self) -> Driver {
         self.entry_ref().driver
@@ -301,7 +301,7 @@ impl QueryResult {
         match self.0.last_insert_id {
             None => Ok(None),
             Some(id) => match id {
-                #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
+                #[cfg(feature = "database-sqlite")]
                 LastInsertId::Signed(id) => Ok(Some(id)),
                 #[cfg(feature = "database-mysql")]
                 LastInsertId::Unsigned(id) => i64::try_from(id).map(Some).map_err(Into::into),
@@ -548,7 +548,7 @@ impl<'c> Query<'c> {
     /// # Errors
     ///
     /// Returns an error when a connection can't be acquired, a value can't be bound, or the query fails.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub async fn select_result_sets(self) -> Result<Vec<ResultSet>> {
         let QueryOutput::ResultSets(sets) = self.run_op(QueryOp::ResultSets).await? else {
             unreachable!()
@@ -714,11 +714,11 @@ impl<'c> Query<'c> {
     }
 
     async fn returning(self, insert: bool, limit: usize) -> Result<Vec<Row>> {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
         let _ = insert;
         let QueryOutput::Returning { rows, .. } = self
             .run_op(QueryOp::Returning {
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
                 insert,
                 limit,
             })
@@ -784,7 +784,7 @@ impl<'c> Query<'c> {
         self.update().await
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     fn run_op(self, op: QueryOp) -> BoxFuture<'c, Result<QueryOutput>> {
         Box::pin(async move {
             let ready = match self.0 {
@@ -842,7 +842,7 @@ impl<'c> Query<'c> {
     /// Inside a transaction on PostgreSQL, this declares a server-side cursor fetching 1000 rows at
     /// a time so other queries in the transaction can run between batches. On MySQL and SQLite, the
     /// cursor holds the transaction connection until it finishes or drops.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub fn cursor(self) -> BoxStream<'c, Result<Row>> {
         let ready = match self.0 {
             QueryState::Ready(ready) => *ready,
@@ -1006,7 +1006,7 @@ impl<'c> Query<'c> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn start(ready: &mut ReadyQuery<'_>, read: bool) -> Result<(QueryInfo, Arc<Entry>, Vec<Value<'static>>)> {
     let entry = ready.source.entry();
     let mut info = QueryInfo {
@@ -1029,7 +1029,7 @@ fn start(ready: &mut ReadyQuery<'_>, read: bool) -> Result<(QueryInfo, Arc<Entry
     Ok((info, entry, params))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn validate_params(driver: Driver, params: &[Value<'static>]) -> std::result::Result<(), DatabaseError> {
     for value in params {
         match value {
@@ -1051,7 +1051,7 @@ fn validate_params(driver: Driver, params: &[Value<'static>]) -> std::result::Re
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput> {
     let read = op.is_read();
     let (mut info, entry, params) = start(&mut ready, read)?;
@@ -1107,20 +1107,20 @@ async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput
     Ok(value)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn pooled_error(info: &QueryInfo, error: DatabaseError) -> crate::Error {
     let in_transaction = super::callbacks::current().is_some();
     explain_busy(info.driver, info.error(error), Waiting::Pooled { in_transaction })
 }
 
 #[derive(Clone, Copy)]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) enum Waiting {
     Pooled { in_transaction: bool },
     Transaction,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting) -> crate::Error {
     let retryable = error
         .downcast_ref::<DatabaseError>()
@@ -1158,14 +1158,14 @@ pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting
 }
 
 /// Rows a PostgreSQL server-side cursor fetches at a time inside a transaction.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 const CURSOR_BATCH: usize = 1000;
 
 /// Numbers server-side cursors, whose names must be unique within a transaction.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 static CURSORS: AtomicU64 = AtomicU64::new(1);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn declare(
     locked: &mut Locked,
     sql: &str,
@@ -1207,14 +1207,14 @@ async fn declare(
         .await
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct Declared {
     name: String,
     pinned: Pinned,
     open: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Declared {
     async fn run<T>(
         &self,
@@ -1230,7 +1230,7 @@ impl Declared {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for Declared {
     fn drop(&mut self) {
         if self.open {
@@ -1241,7 +1241,6 @@ impl Drop for Declared {
 
 /// The span of one statement: a query, or a transaction's `BEGIN`, `COMMIT`, `ROLLBACK`, or
 /// savepoint command.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn span(driver: Driver, sql: &str) -> tracing::Span {
     let system = match driver {
         Driver::Postgres => "postgresql",
@@ -1287,7 +1286,6 @@ pub(super) fn span(driver: Driver, sql: &str) -> tracing::Span {
 
 /// Extract the SQL operation (such as `SELECT`) and primary target table name (such as `orders`)
 /// from a SQL statement.
-#[cfg(not(target_arch = "wasm32"))]
 fn statement_target(query: &str) -> Option<(String, Option<String>)> {
     let mut scanner = SqlScanner::new(query);
     let mut token = scanner.next();
@@ -1310,7 +1308,6 @@ fn statement_target(query: &str) -> Option<(String, Option<String>)> {
     Some((op, collection))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_cte(scanner: &mut SqlScanner<'_>) -> Option<(String, Option<String>)> {
     let mut token = scanner.next();
     if token.is_keyword("RECURSIVE") {
@@ -1359,7 +1356,6 @@ fn parse_cte(scanner: &mut SqlScanner<'_>) -> Option<(String, Option<String>)> {
     Some((op, collection))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_table_for_op(op: &str, scanner: &mut SqlScanner<'_>) -> Option<String> {
     match op {
         "SELECT" | "DELETE" => scanner.find_table_after_from(),
@@ -1410,7 +1406,6 @@ fn parse_table_for_op(op: &str, scanner: &mut SqlScanner<'_>) -> Option<String> 
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum SqlToken<'a> {
     Eof,
     Word(&'a str),
@@ -1423,21 +1418,18 @@ enum SqlToken<'a> {
     Other,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SqlToken<'_> {
     fn is_keyword(&self, kw: &str) -> bool {
         matches!(self, Self::Word(word) if word.eq_ignore_ascii_case(kw))
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct SqlScanner<'a> {
     src: &'a str,
     bytes: &'a [u8],
     pos: usize,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<'a> SqlScanner<'a> {
     fn new(src: &'a str) -> Self {
         Self {
@@ -1657,17 +1649,14 @@ impl<'a> SqlScanner<'a> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_ascii_alpha(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphabetic())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_word_start(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_'
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_word_continue(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_' || c == b'$'
 }

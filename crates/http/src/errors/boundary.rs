@@ -10,17 +10,17 @@ use std::task::{Context, Poll};
 use axum::body::Body;
 use axum::response::{IntoResponse, Response};
 use futures_util::future::BoxFuture;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use http::StatusCode;
 use http::{HeaderMap, HeaderName, header};
 use tower::{Layer, Service};
 
 use super::report::PendingError;
 use super::{ErrorHandler, Handled, append_missing, panic};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::error::abort;
 use crate::http::Request;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::http::file::PendingFile;
 
 #[cfg(feature = "inertia")]
@@ -140,7 +140,7 @@ where
                             let has_extensions = !response.extensions().is_empty();
                             let pending = has_extensions && {
                                 let pending = response.extensions().get::<PendingError>().is_some();
-                                #[cfg(not(target_arch = "wasm32"))]
+                                #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
                                 let pending = pending
                                     || response.extensions().get::<PendingFile>().is_some()
                                     || response
@@ -187,7 +187,7 @@ async fn finish_slow(
     snapshot: Arc<http::request::Parts>,
     handler: Arc<ErrorHandler>,
 ) -> Result<Response, Infallible> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         response = serve_pending_file(response, &snapshot).await;
     }
@@ -207,7 +207,7 @@ async fn finish_slow(
         .unwrap_or_else(|panic| handler.render_panic(panic::into_error(&*panic), &request));
     keep_headers(response.headers(), rendered.headers_mut());
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         rendered = serve_pending_file(rendered, &snapshot).await;
     }
@@ -273,7 +273,7 @@ where
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn serve_pending_file(mut response: Response, request: &http::request::Parts) -> Response {
     if let Some(PendingFile(file)) = response.extensions_mut().remove::<PendingFile>() {
         let request = axum::extract::Request::from_parts(request.clone(), Body::empty());
@@ -301,7 +301,7 @@ async fn serve_pending_file(mut response: Response, request: &http::request::Par
 /// The placeholder response a handler returned, with the served file's body. The placeholder keeps its
 /// extensions, such as flash data. Its headers win over the file's, except the headers that frame the file's
 /// body.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn in_place_of(placeholder: Response, served: crate::http::Response) -> Response {
     let (served, body) = served.into_http().into_parts();
     let (mut parts, _) = placeholder.into_parts();
@@ -333,7 +333,7 @@ static BODY_HEADERS: [HeaderName; 5] = [
     header::CONTENT_TYPE,
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 static FRAMING_HEADERS: &[HeaderName] = BODY_HEADERS.split_last().expect("non-empty").1;
 
 fn keep_headers(placeholder: &HeaderMap, response: &mut HeaderMap) {

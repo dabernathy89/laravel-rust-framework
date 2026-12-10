@@ -209,31 +209,48 @@ To deploy your first application, [get started with Laravel Cloud](https://larav
 <a name="deploying-to-a-cloudflare-durable-object"></a>
 ## Deploying to a Cloudflare Durable Object
 
-Each Durable Object can serve a Laravel HTTP application with its own SQLite database. The example Worker selects an object by notebook name. Requests to `/work/notes` share a database, while `/personal/notes` uses a separate one. [Notebook example](../examples/durable-object)
+Add this fork to the consumer’s `Cargo.toml` and build it as a Worker with a SQLite-backed Durable Object.
 
-Build your Worker as a `cdylib` for `wasm32-unknown-unknown`. In your Laravel dependency, set `default-features = false` and enable `durable-object`. In the object's constructor, register your route files and migrations as usual, then pass its state and bindings to `into_durable_object`. Its `fetch` method forwards requests to the application. See the [Rust entry point](../examples/durable-object/src/lib.rs) and [Wrangler configuration](../examples/durable-object/wrangler.toml).
+```toml
+[lib]
+crate-type = ["cdylib"]
 
-String-valued Worker variables and secrets supply Laravel's environment. Set `APP_URL` to the public URL of your Worker. Register the class with `new_sqlite_classes` in Wrangler. Laravel runs its pending migrations before the first request to each object. Inside a handler, `db::query!`, `db::table`, and models use that object's database.
-
-Use `db::transaction(async |tx| { ... })` to commit several writes together. You can await database queries inside the closure. Keep network calls and timers outside it because suspending the closure rolls back the transaction. Cloudflare's SQL API passes numbers through JavaScript, so integer bindings and integer reads must fit its exact range (−(2⁵³−1) through 2⁵³−1). Use text for larger identifiers. [SQLite-backed Durable Object storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
-
-Run the example from this checkout.
-
-```shell
-rustup target add wasm32-unknown-unknown
-cargo install --locked worker-build --version 0.9.0
-cd examples/durable-object
-npx wrangler dev
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+laravel = { package = "laravel-rust", git = "https://github.com/dabernathy89/laravel-rust-framework", branch = "0.x", default-features = false, features = ["durable-object"] }
+worker = { version = "0.9", features = ["http"] }
 ```
 
-From another terminal, write a note and read it back.
+Store a `laravel::Application` in the object's struct. Its constructor can reuse your route file and embedded migrations. Forward the object's `fetch` method to `self.app.fetch(request).await`.
 
-```shell
-curl --json '{"text":"Meeting notes"}' http://localhost:8787/work/notes
-curl http://localhost:8787/work/notes
-curl http://localhost:8787/personal/notes
+```rust
+let app = laravel::Application::from_durable_object(&state, &env, env!("CARGO_CRATE_NAME"), |app| {
+    app.routing().routes(routes);
+    app.migrations().add(migrations());
+}).expect("invalid Durable Object application configuration");
 ```
 
-With the local Worker running, `node --test tests/notes.mjs` checks validation, model persistence, and isolation between two new notebooks.
+The outer Worker's fetch handler chooses an object with `env.durable_object("NOTEBOOKS")?.get_by_name(name)?` and forwards the request with `fetch_with_request(request).await`. Set the consumer's Wrangler configuration to match its exported class.
 
-To deploy, set the production `APP_URL` in Wrangler and run `npx wrangler deploy` from the example directory. Use `routing.routes` or `routing.api` for handlers. The session-backed `web` group, event listeners, queue workers, and console commands require the native host.
+```toml
+name = "notebooks"
+main = "build/index.js"
+compatibility_date = "2026-12-03"
+
+[vars]
+APP_URL = "https://notebooks.example.com"
+
+[build]
+command = "worker-build --release"
+
+[[durable_objects.bindings]]
+name = "NOTEBOOKS"
+class_name = "Notebook"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Notebook"]
+```
+
+Set `APP_URL` to the Worker's public URL. Install the `wasm32-unknown-unknown` Rust target and `worker-build` 0.9.0, then run `wrangler deploy` from the consumer's directory.
+
+Laravel runs pending migrations before serving the object's first request. Models and the query builder use that object's SQLite storage. Keep external I/O outside a database transaction. SQLite integer bindings and reads must fit the exact JavaScript integer range. Use `routing.routes` or `routing.api` on this host. Session-backed web routes, event listeners, queues, and console commands require the native host. [Cloudflare SQLite storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)

@@ -57,6 +57,9 @@ pub(super) fn storage_error(error: JsValue) -> Error {
 pub struct DatabaseManager(Connection);
 
 impl DatabaseManager {
+    /// The connection URL for the SQLite storage attached to the current object.
+    pub const STORAGE_URL: &'static str = "durable-object://storage";
+
     /// Bind the object's storage to the default connection in the application's configuration.
     ///
     /// # Errors
@@ -70,7 +73,7 @@ impl DatabaseManager {
             .connections
             .get(name)
             .ok_or_else(|| Error::msg(format!("database connection `{name}` is not configured")))?;
-        if !matches!(configuration.source, Source::DurableObject) {
+        if !matches!(&configuration.source, Source::Url(url) if url == Self::STORAGE_URL) {
             return Err(Error::msg(format!(
                 "database connection `{name}` must use Durable Object storage"
             )));

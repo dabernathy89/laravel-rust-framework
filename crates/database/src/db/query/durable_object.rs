@@ -64,6 +64,7 @@ impl<'c> Query<'c> {
 impl ReadyQuery<'_> {
     fn storage_cursor(&mut self) -> Result<SqlStorageCursor> {
         let connection = &self.source.0;
+        let _span = super::span(connection.driver(), self.sql.as_str()).entered();
         let params = std::mem::take(self.params.as_mut().map_err(|error| Error::msg(error.clone()))?);
         let bindings = Array::new();
         for param in params {

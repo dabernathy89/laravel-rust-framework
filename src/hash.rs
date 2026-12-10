@@ -17,7 +17,7 @@
 //! Hashes use bcrypt's `$2y$` format, and `check` also verifies `$2a$` and `$2b$` hashes. To learn
 //! more, check out the [hashing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/hashing.md).
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use laravel_core::hash::*;
 #[doc(inline)]
 pub use laravel_core::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash, PasswordTooLong, check, make, needs_rehash};

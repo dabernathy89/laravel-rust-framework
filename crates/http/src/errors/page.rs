@@ -1,4 +1,4 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::borrow::Cow;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -51,9 +51,9 @@ pub(super) fn debug(error: &Error, status: StatusCode, request: &Request) -> Str
 /// The request's Content Security Policy nonce as an attribute for the page's inline tags, so a
 /// strict policy doesn't block them.
 fn nonce_attribute() -> String {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     return String::new();
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     crate::view::current_csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, escape(&nonce)))
         .unwrap_or_default()
@@ -86,7 +86,7 @@ fn diagnostics(error: &Error, base_path: &Path) -> String {
         ));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     if let Some(template) = error.downcast_ref::<crate::view::TemplateError>() {
         let contents = template
             .file_contents()

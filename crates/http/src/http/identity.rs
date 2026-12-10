@@ -23,7 +23,7 @@ pub trait Identify: Send + Sync + 'static {
 }
 
 /// The key of the request's user, as [`Identify::user_key`] describes it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) async fn user_key(request: &Request) -> Result<Option<String>> {
     identify(request).await?.user_key(request).await
 }

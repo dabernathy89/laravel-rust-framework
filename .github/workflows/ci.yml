@@ -54,8 +54,8 @@ jobs:
       - name: Check with --no-default-features
         run: cargo check --no-default-features --all-targets
 
-      - name: Check the Durable Object application
-        run: cargo check --locked -p durable-object-example --target wasm32-unknown-unknown
+      - name: Check the Durable Object runtime
+        run: cargo check --locked -p laravel-rust --no-default-features --features durable-object --target wasm32-unknown-unknown
 
   unit-and-doctests:
     name: Unit & doctests

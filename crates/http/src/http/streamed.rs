@@ -226,9 +226,9 @@ pub(super) fn spawn_producer(producer: BoxFuture<'static, ()>) {
             None => producer.await,
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     tokio::spawn(producer);
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     worker::wasm_bindgen_futures::spawn_local(producer);
 }
 

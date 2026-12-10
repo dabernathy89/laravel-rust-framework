@@ -906,13 +906,13 @@ pub(crate) async fn within_body_timeout<T>(
         return read.await;
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         tokio::time::timeout(timeout, read)
             .await
             .unwrap_or_else(|_| Err(body_timed_out()))
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     tokio::select! {
         biased;
         result = read => result,

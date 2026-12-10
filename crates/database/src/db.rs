@@ -3,15 +3,15 @@
 mod builder;
 #[doc(hidden)]
 pub use laravel_core::db::callbacks;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod connection;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use laravel_core::db::defaults;
 mod diagnostics;
 mod driver;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod durable_object;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub use durable_object::{Connection, DatabaseManager, Transaction};
 #[doc(hidden)]
 pub mod identifier;
@@ -19,50 +19,49 @@ mod json;
 mod literal;
 #[doc(hidden)]
 pub mod migrations;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod pools;
 mod query;
 mod row;
-#[cfg(not(target_arch = "wasm32"))]
 mod sanitize;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use laravel_core::db::routing;
 pub mod schema;
 #[doc(hidden)]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod seeders;
 mod temporal;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod transaction;
 mod value;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::collections::BTreeMap;
 use std::fmt;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::path::PathBuf;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::Result;
 use crate::config::database::ConnectionConfig;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::config::database::Database as DatabaseConfig;
 use crate::container::Inject;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::context::Internals;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use self::diagnostics::Diagnostics;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use self::driver::DriverOptions;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use self::migrations::refresh::Refresh;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use self::pools::{Lifecycle, Mode, Pools};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use self::routing::RoutingState;
 
 pub use laravel_core::db::{AssertSqlSafe, SqlSafeStr, SqlStr};
@@ -81,7 +80,7 @@ pub use self::builder::{
 pub(crate) use self::builder::{ColumnName, ExprKind, On, Requalify, SourceKind, row_number};
 pub(crate) use self::builder::{Creates, Entries, InlineColumn, Loader, Timestamps};
 pub use self::callbacks::{AfterCommitError, after_commit};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::connection::Connection;
 pub use self::diagnostics::{
     Binding, QueryError, QueryInfo, is_check_violation, is_foreign_key_violation, is_lost_connection,
@@ -91,7 +90,7 @@ pub use self::driver::{DatabaseError, ErrorKind, ServerError};
 pub use self::json::{Json, JsonElement};
 pub use self::literal::Literal;
 pub use self::migrations::Migrations;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::migrations::schema_dump::SchemaDumps;
 #[doc(hidden)]
 pub use self::migrations::{Migration as __Migration, Step as __Step, StepFuture as __StepFuture};
@@ -102,10 +101,10 @@ pub use self::row::__decode_enum;
 pub(crate) use self::row::read;
 pub use self::row::{ColumnIndex, Decode, FromRow, Row};
 #[doc(hidden)]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::seeders::{__Seeder, __seed, Seeders};
 pub(crate) use self::temporal::truncate_timestamp;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::transaction::Transaction;
 pub use self::value::{EncodedJson, Nullable, Value};
 pub use crate::__db_values as values;
@@ -156,7 +155,7 @@ impl fmt::Display for Driver {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct Entry {
     id: u64,
     name: String,
@@ -169,7 +168,7 @@ struct Entry {
     lifecycle: Arc<Lifecycle>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Entry {
     /// A definition with the identity `id`, which a transaction's queries join by. Keep a registered
     /// name's identity when its definition changes, so a transaction open on it keeps its queries.
@@ -240,7 +239,7 @@ impl Entry {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for Entry {
     fn drop(&mut self) {
         let pools = self.pools.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -248,7 +247,7 @@ impl Drop for Entry {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum Registered {
     Ready(Arc<Entry>),
     /// A connection configured with an unsupported or disabled driver, which fails only when looked up.
@@ -258,7 +257,7 @@ enum Registered {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Registered {
     fn id(&self) -> u64 {
         match self {
@@ -275,7 +274,7 @@ impl Registered {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct Registry {
     default: String,
     connections: BTreeMap<String, Registered>,
@@ -285,7 +284,7 @@ struct Registry {
 ///
 /// The framework registers one manager per application, built from the database configuration.
 /// Resolve it with [`manager`]. Registering and looking up connections never opens a database.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub struct DatabaseManager {
     id: u64,
     base_path: PathBuf,
@@ -295,7 +294,7 @@ pub struct DatabaseManager {
     refresh: OnceLock<Refresh>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl DatabaseManager {
     /// Build a manager from the database configuration.
     ///
@@ -507,7 +506,7 @@ impl DatabaseManager {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl fmt::Debug for DatabaseManager {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (default, names) = {
@@ -586,7 +585,7 @@ pub fn connection(name: &str) -> Result<Connection> {
 ///
 /// Panics outside an application context.
 #[track_caller]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn begin() -> impl Future<Output = Result<Transaction<'static>>> {
     let connection = default_connection();
     async move { connection?.begin().await }
@@ -622,7 +621,7 @@ where
 ///
 /// Panics outside an application context.
 #[track_caller]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn transaction_with_attempts<T, F>(attempts: u32, callback: F) -> impl Future<Output = Result<T>>
 where
     F: AsyncFnOnce(&mut Transaction<'_>) -> Result<T> + Clone,
@@ -638,7 +637,7 @@ where
 ///
 /// Panics outside an application context.
 #[track_caller]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn listen(callback: impl Fn(&QueryInfo) + Send + Sync + 'static) {
     manager().listen(callback);
 }
@@ -648,7 +647,7 @@ pub fn listen(callback: impl Fn(&QueryInfo) + Send + Sync + 'static) {
 /// # Panics
 ///
 /// Panics outside an application context.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub async fn using_connection<F: Future>(name: impl Into<String>, future: F) -> F::Output {
     manager().using_connection(name, future).await
 }

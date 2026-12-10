@@ -92,7 +92,7 @@ minijinja = ["dep:minijinja", "laravel_http/minijinja", "laravel_feature/minijin
 ## Named, lazy database connections: `laravel::db`. Enable it through a driver feature below.
 database = ["dep:fake", "dep:laravel-rust-model-macros", "laravel_core/database", "laravel_database/database", "laravel_cache/database", "laravel_http/database", "laravel_queue/database", "laravel_events/database", "laravel_notifications/database", "laravel_workflow/database", "laravel_schedule/database", "laravel_feature/database"]
 ## Run an application in a Cloudflare Durable Object with its own SQLite database.
-durable-object = ["dep:worker"]
+durable-object = ["database-sqlite", "dep:worker"]
 ## SQLite database connections.
 database-sqlite = ["database", "laravel_core/database-sqlite", "laravel_database/database-sqlite", "laravel_cache/database-sqlite", "laravel_http/database-sqlite", "laravel_queue/database-sqlite", "laravel_events/database-sqlite", "laravel_notifications/database-sqlite", "laravel_workflow/database-sqlite", "laravel_schedule/database-sqlite", "laravel_feature/database-sqlite", "laravel_search?/database-sqlite"]
 ## PostgreSQL database connections.
@@ -114,6 +114,9 @@ opentelemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetr
 
 [dependencies]
 laravel_core.workspace = true
+laravel_http.workspace = true
+laravel_database.workspace = true
+laravel-rust-model-macros = { workspace = true, optional = true }
 laravel-rust-macros.workspace = true
 laravel-rust-database-macros.workspace = true
 laravel-rust-http-macros.workspace = true
@@ -127,18 +130,13 @@ serde_json.workspace = true
 tower.workspace = true
 tracing.workspace = true
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-laravel_http = { workspace = true, features = ["database"] }
-laravel_database = { workspace = true, features = ["database"] }
-laravel-rust-model-macros.workspace = true
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 
 axum = { version = "0.8", default-features = false, features = ["form", "json", "matched-path", "original-uri", "query", "tracing"] }
 tokio = { version = "1", features = ["sync"] }
 worker = { workspace = true, features = ["http"], optional = true }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-laravel_http.workspace = true
-laravel_database.workspace = true
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 laravel_feature.workspace = true
 laravel_schedule.workspace = true
 laravel_workflow.workspace = true
@@ -151,7 +149,6 @@ laravel_redis.workspace = true
 laravel_reverb = { workspace = true, optional = true }
 laravel_search = { workspace = true, optional = true }
 laravel_console.workspace = true
-laravel-rust-model-macros = { workspace = true, optional = true }
 laravel-rust-queue-macros.workspace = true
 
 anyhow.workspace = true
@@ -227,7 +224,7 @@ uuid.workspace = true
 libc.workspace = true
 
 [workspace]
-members = ["crates/*", "macros/*", "examples/durable-object"]
+members = ["crates/*", "macros/*"]
 
 [workspace.package]
 version = "0.3.0"

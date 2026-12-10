@@ -38,7 +38,7 @@ impl RequestId {
         let mut bytes = [0_u8; 16];
 
         if getrandom::fill(&mut bytes).is_err() {
-            let nanos = crate::clock::system_now()
+            let nanos = crate::clock::wall_time()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_nanos();

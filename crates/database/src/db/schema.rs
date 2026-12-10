@@ -249,7 +249,7 @@ impl<'a> Schema<'a> {
                  `db::default_connection()?.schema()`",
             ));
         };
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         let joined = connection.joined(None)?.is_some();
         match connection.driver() {
             #[cfg(feature = "database-postgres")]
@@ -270,9 +270,9 @@ impl<'a> Schema<'a> {
                 let checks = ("SET FOREIGN_KEY_CHECKS = 0", "SET FOREIGN_KEY_CHECKS = 1");
                 in_transaction(connection, checks, Verify::Nothing, callback).await
             }
-            #[cfg(feature = "database-sqlite")]
+            #[cfg(all(feature = "database-sqlite", not(all(target_arch = "wasm32", target_os = "unknown"))))]
             Driver::Sqlite if !joined => without_checks(connection, Verify::References, callback).await,
-            #[cfg(any(feature = "database-sqlite", target_arch = "wasm32"))]
+            #[cfg(feature = "database-sqlite")]
             Driver::Sqlite => {
                 let checks = ("PRAGMA defer_foreign_keys = ON", "PRAGMA defer_foreign_keys = OFF");
                 in_transaction(connection, checks, Verify::References, callback).await
@@ -418,7 +418,7 @@ pub(super) async fn transaction<T>(
     callback: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T>,
 ) -> Result<T> {
     match connection.driver() {
-        #[cfg(feature = "database-sqlite")]
+        #[cfg(all(feature = "database-sqlite", not(all(target_arch = "wasm32", target_os = "unknown"))))]
         Driver::Sqlite => without_checks(connection, Verify::References, callback).await,
         _ => connection.transaction(callback).await,
     }
@@ -428,13 +428,14 @@ pub(super) async fn transaction<T>(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verify {
     References,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     Nothing,
 }
 
 /// Run `callback` in a transaction on a connection whose foreign key checks are off, then turn
 /// them back on.
 #[cfg(any(feature = "database-mysql", feature = "database-sqlite"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn without_checks<T>(
     connection: &Connection,
     verify: Verify,
@@ -478,7 +479,7 @@ async fn in_transaction<T>(
 }
 
 /// Run `callback` in `tx`, then commit, or roll back after an error.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn finish<T>(
     mut tx: Transaction<'static>,
     verify: Verify,

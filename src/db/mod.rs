@@ -33,11 +33,11 @@
 //! [`default_connection`] and [`connection`] return a [`Connection`], which works with every
 //! enabled driver.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod commands;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod provider;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod seed;
 
 pub(crate) use laravel_database::db::*;
@@ -46,7 +46,7 @@ pub use laravel_database::db::{
     __DeserializeOwned, __Migration, __Serialize, __Step, __StepFuture, __decode_enum, __query_default_connection,
     values,
 };
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 #[doc(hidden)]
 pub use laravel_database::db::{__Seeder, __seed, Seeders};
 #[doc(inline)]
@@ -60,7 +60,7 @@ pub use laravel_database::db::{
     is_check_violation, is_foreign_key_violation, is_lost_connection, is_unique_violation, manager, query, random, raw,
     schema, search, sub, table, transaction, union, union_all, vector,
 };
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use laravel_database::db::{SchemaDumps, begin, listen, seeder, transaction_with_attempts, using_connection};
 /// A struct whose fields are columns of a model's table, re-exported here beside its derive.
 #[doc(inline)]
@@ -137,12 +137,12 @@ pub use laravel_rust_database_macros::migrations;
 /// `build.rs` print `cargo::rerun-if-changed=database/schema`, as the
 /// [migrations guide](https://github.com/laravel/rust-framework/blob/0.x/docs/migrations.md#squashing-migrations)
 /// shows.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use laravel_rust_database_macros::schema;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::commands::register as register_commands;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::provider::DatabaseServiceProvider;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::seed::register as register_seed_command;

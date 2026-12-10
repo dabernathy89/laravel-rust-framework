@@ -36,12 +36,13 @@ pub fn now() -> ZonedDateTime {
     utc(Context::expect("laravel::now()").clock().now())
 }
 
-fn wall_time() -> SystemTime {
-    #[cfg(not(target_arch = "wasm32"))]
+/// Read the host clock even when the application's test clock is frozen.
+pub fn wall_time() -> SystemTime {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         SystemTime::now()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     {
         UNIX_EPOCH + Duration::from_millis(js_sys::Date::now() as u64)
     }

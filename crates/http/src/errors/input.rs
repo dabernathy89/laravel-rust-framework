@@ -6,7 +6,7 @@ use super::ErrorHandler;
 use crate::context::{Context, Internals};
 use crate::http::input::{PASSWORD_FIELDS, forget};
 use crate::http::{Redirect, Request};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::view::View;
 
 impl Redirect {
@@ -35,7 +35,7 @@ impl Redirect {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl View {
     /// Give the view the request's input as old input, so the template's `old(..)` helper reads it
     /// when rendering a form directly (such as a `422` fragment response without a redirect).

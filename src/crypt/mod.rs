@@ -29,16 +29,16 @@
 //!
 //! See [Encryption](https://github.com/laravel/rust-framework/blob/0.x/docs/encryption.md).
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use laravel_database::crypt::*;
-#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
+#[cfg(feature = "database")]
 #[doc(hidden)]
 pub use laravel_database::crypt::{__KeepCiphertext, __decrypt_json, __encrypt_json, __same_json};
 #[doc(inline)]
 pub use laravel_database::crypt::{
     Cipher, DecryptError, EncryptError, Encrypter, KeyError, decrypt, decrypt_string, encrypt, encrypt_string,
 };
-#[cfg(any(feature = "database", all(target_arch = "wasm32", feature = "durable-object")))]
+#[cfg(feature = "database")]
 #[doc(inline)]
 pub use laravel_database::crypt::{Encryptable, Encrypted};
 

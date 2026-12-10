@@ -42,7 +42,6 @@ jiff.workspace = true
 mysql_async = { workspace = true, optional = true }
 percent-encoding.workspace = true
 regex = { workspace = true, optional = true }
-rusqlite = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
 rustls-native-certs = { workspace = true, optional = true }
 serde.workspace = true
@@ -58,11 +57,12 @@ ulid.workspace = true
 uuid.workspace = true
 webpki-roots = { workspace = true, optional = true }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+rusqlite = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 tokio.workspace = true
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
 worker-sys = "0.9"
 wasm-bindgen.workspace = true
