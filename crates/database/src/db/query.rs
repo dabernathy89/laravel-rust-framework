@@ -1,29 +1,43 @@
 //! Raw SQL queries, streaming cursors, result sets, and OTel SQL span instrumentation.
 
 use std::fmt;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::sync::Arc;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
 use futures_util::TryStreamExt as _;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use tracing::Instrument as _;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::context::Internals as _;
 use crate::error::ErrorInternals as _;
 use crate::{Error, Result};
 
+use super::driver::DriverResult;
 #[cfg(any(feature = "database-mysql", feature = "database-sqlite"))]
 use super::driver::LastInsertId;
-use super::driver::{DatabaseError, DriverConn, DriverResult};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use super::driver::{DatabaseError, DriverConn};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::pools::Lease;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::routing::RoutingState;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::transaction::{Holder, Locked, Pinned};
-use super::{Binding, Connection, Decode, Driver, Entry, FromRow, QueryInfo, Row, SqlSafeStr, SqlStr, Value};
+use super::{Binding, Decode, Driver, FromRow, Row, SqlSafeStr, SqlStr, Value};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use super::{Connection, Entry, QueryInfo};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) enum Source<'c> {
     Connection(Connection),
     Transaction {
@@ -35,24 +49,36 @@ pub(super) enum Source<'c> {
     },
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum Session {
     Pooled(Lease),
     Transaction(Locked),
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum CursorExecution {
     Streaming(Session),
     Declared(Declared),
 }
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+mod durable_object;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(super) use durable_object::Source;
+
 enum QueryOp {
     Select,
     ColumnNames,
     SelectOne,
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     ResultSets,
     Statement,
     Unprepared,
-    Returning { insert: bool, limit: usize },
+    Returning {
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        insert: bool,
+        limit: usize,
+    },
     Update,
 }
 
@@ -60,12 +86,18 @@ enum QueryOutput {
     Rows(Vec<Row>),
     ColumnNames(Vec<String>),
     Row(Option<Row>),
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     ResultSets(Vec<ResultSet>),
     Result(QueryResult),
-    Returning { rows: Vec<Row>, modified: bool },
+    Returning {
+        rows: Vec<Row>,
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        modified: bool,
+    },
     Affected(u64),
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl QueryOp {
     const fn is_read(&self) -> bool {
         matches!(
@@ -139,6 +171,7 @@ impl QueryOp {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Session {
     const fn in_transaction(&self) -> bool {
         match self {
@@ -174,12 +207,22 @@ impl Session {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Source<'_> {
-    fn entry(&self) -> Arc<Entry> {
+    fn driver(&self) -> Driver {
+        self.entry_ref().driver
+    }
+    fn name(&self) -> &str {
+        &self.entry_ref().name
+    }
+    fn entry_ref(&self) -> &Arc<Entry> {
         match self {
-            Self::Connection(connection) => Arc::clone(&connection.entry),
-            Self::Transaction { entry, .. } => Arc::clone(entry),
+            Self::Connection(connection) => &connection.entry,
+            Self::Transaction { entry, .. } => entry,
         }
+    }
+    fn entry(&self) -> Arc<Entry> {
+        Arc::clone(self.entry_ref())
     }
 
     fn resolve(&mut self, sql: &str) -> Result<()> {
@@ -307,8 +350,8 @@ impl fmt::Debug for Query<'_> {
         match &self.0 {
             QueryState::Ready(ready) => f
                 .debug_struct("Query")
-                .field("connection", &ready.source.entry().name)
-                .field("driver", &ready.source.entry().driver)
+                .field("connection", &ready.source.name())
+                .field("driver", &ready.source.driver())
                 .field("sql", &ready.sql.as_str())
                 .field("bindings", &ready.bindings)
                 .field("force_write", &ready.force_write)
@@ -369,7 +412,7 @@ impl<'c> Query<'c> {
         use std::fmt::Write as _;
 
         if let QueryState::Ready(ready) = &self.0 {
-            match ready.source.entry().driver {
+            match ready.source.driver() {
                 Driver::Postgres => {
                     write!(sql, "${}", ready.bindings.len() + 1).expect("writing to a String cannot fail");
                 }
@@ -408,7 +451,7 @@ impl<'c> Query<'c> {
         match &self.0 {
             QueryState::Ready(ready) => RowReader {
                 location: Some(ready.location),
-                connection: Some(ready.source.entry().name.as_str().into()),
+                connection: Some(ready.source.name().into()),
             },
             QueryState::Failed(_) => RowReader {
                 location: None,
@@ -505,6 +548,7 @@ impl<'c> Query<'c> {
     /// # Errors
     ///
     /// Returns an error when a connection can't be acquired, a value can't be bound, or the query fails.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub async fn select_result_sets(self) -> Result<Vec<ResultSet>> {
         let QueryOutput::ResultSets(sets) = self.run_op(QueryOp::ResultSets).await? else {
             unreachable!()
@@ -670,7 +714,16 @@ impl<'c> Query<'c> {
     }
 
     async fn returning(self, insert: bool, limit: usize) -> Result<Vec<Row>> {
-        let QueryOutput::Returning { rows, .. } = self.run_op(QueryOp::Returning { insert, limit }).await? else {
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+        let _ = insert;
+        let QueryOutput::Returning { rows, .. } = self
+            .run_op(QueryOp::Returning {
+                #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+                insert,
+                limit,
+            })
+            .await?
+        else {
             unreachable!()
         };
         Ok(rows)
@@ -687,7 +740,7 @@ impl<'c> Query<'c> {
     /// non-integer ID, or a MySQL ID above `i64::MAX`.
     pub async fn insert_returning_id(self) -> Result<Option<i64>> {
         let driver = match &self.0 {
-            QueryState::Ready(ready) => ready.source.entry().driver,
+            QueryState::Ready(ready) => ready.source.driver(),
             QueryState::Failed(error) => return Err(error.clone()),
         };
 
@@ -731,13 +784,14 @@ impl<'c> Query<'c> {
         self.update().await
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     fn run_op(self, op: QueryOp) -> BoxFuture<'c, Result<QueryOutput>> {
         Box::pin(async move {
             let ready = match self.0 {
                 QueryState::Ready(ready) => *ready,
                 QueryState::Failed(error) => return Err(error),
             };
-            let span = span(ready.source.entry().driver, ready.sql.as_str());
+            let span = span(ready.source.driver(), ready.sql.as_str());
             let outcome = run_query(ready, op).instrument(span.clone()).await;
             if let Err(error) = &outcome {
                 crate::foundation::telemetry::fail(&span, error);
@@ -788,6 +842,7 @@ impl<'c> Query<'c> {
     /// Inside a transaction on PostgreSQL, this declares a server-side cursor fetching 1000 rows at
     /// a time so other queries in the transaction can run between batches. On MySQL and SQLite, the
     /// cursor holds the transaction connection until it finishes or drops.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub fn cursor(self) -> BoxStream<'c, Result<Row>> {
         let ready = match self.0 {
             QueryState::Ready(ready) => *ready,
@@ -797,7 +852,7 @@ impl<'c> Query<'c> {
         };
 
         let context = crate::context::Context::current();
-        let span = span(ready.source.entry().driver, ready.sql.as_str());
+        let span = span(ready.source.driver(), ready.sql.as_str());
         let stream = async_stream::try_stream! {
             let mut ready = ready;
             let (mut info, entry, params) = start(&mut ready, true)?;
@@ -951,6 +1006,7 @@ impl<'c> Query<'c> {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn start(ready: &mut ReadyQuery<'_>, read: bool) -> Result<(QueryInfo, Arc<Entry>, Vec<Value<'static>>)> {
     let entry = ready.source.entry();
     let mut info = QueryInfo {
@@ -973,6 +1029,7 @@ fn start(ready: &mut ReadyQuery<'_>, read: bool) -> Result<(QueryInfo, Arc<Entry
     Ok((info, entry, params))
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn validate_params(driver: Driver, params: &[Value<'static>]) -> std::result::Result<(), DatabaseError> {
     for value in params {
         match value {
@@ -994,6 +1051,7 @@ fn validate_params(driver: Driver, params: &[Value<'static>]) -> std::result::Re
     Ok(())
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput> {
     let read = op.is_read();
     let (mut info, entry, params) = start(&mut ready, read)?;
@@ -1049,17 +1107,20 @@ async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput
     Ok(value)
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn pooled_error(info: &QueryInfo, error: DatabaseError) -> crate::Error {
     let in_transaction = super::callbacks::current().is_some();
     explain_busy(info.driver, info.error(error), Waiting::Pooled { in_transaction })
 }
 
 #[derive(Clone, Copy)]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) enum Waiting {
     Pooled { in_transaction: bool },
     Transaction,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting) -> crate::Error {
     let retryable = error
         .downcast_ref::<DatabaseError>()
@@ -1097,11 +1158,14 @@ pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting
 }
 
 /// Rows a PostgreSQL server-side cursor fetches at a time inside a transaction.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 const CURSOR_BATCH: usize = 1000;
 
 /// Numbers server-side cursors, whose names must be unique within a transaction.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 static CURSORS: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn declare(
     locked: &mut Locked,
     sql: &str,
@@ -1143,12 +1207,14 @@ async fn declare(
         .await
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct Declared {
     name: String,
     pinned: Pinned,
     open: bool,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Declared {
     async fn run<T>(
         &self,
@@ -1164,6 +1230,7 @@ impl Declared {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for Declared {
     fn drop(&mut self) {
         if self.open {

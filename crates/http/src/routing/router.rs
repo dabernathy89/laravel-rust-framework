@@ -563,6 +563,7 @@ pub(crate) enum Target {
     /// A redirect, whose destination's parameters are checked against the route's.
     Redirect { to: String, status: StatusCode },
     /// A view, which nothing links to.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     View(String),
     /// An Inertia page, which nothing links to.
     #[cfg(feature = "inertia")]
@@ -586,6 +587,7 @@ impl fmt::Display for Target {
         match self {
             Self::Handler(handler) | Self::Fallback(handler) => f.write_str(handler.name),
             Self::Redirect { to, status } => write!(f, "redirect {status} → {to}"),
+            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
             Self::View(name) => write!(f, "view {name}"),
             #[cfg(feature = "inertia")]
             Self::Inertia(component) => write!(f, "inertia {component}"),

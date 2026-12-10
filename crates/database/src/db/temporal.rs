@@ -34,7 +34,7 @@ pub(crate) mod sqlite {
     use jiff::{Span, Timestamp};
 
     use crate::Result;
-    use crate::db::driver::sqlite::{SqliteCell, SqliteRow};
+    use crate::db::driver::sqlite_row::{SqliteCell, SqliteRow};
     use crate::error::fail;
 
     pub(crate) fn date(value: Date) -> String {

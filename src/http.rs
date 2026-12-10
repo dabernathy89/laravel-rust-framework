@@ -27,10 +27,13 @@ pub(crate) use laravel_http::http::*;
 pub use laravel_http::http::{__MiddlewareResult, __extract};
 #[doc(inline)]
 pub use laravel_http::http::{
-    ClientGone, Created, Download, File, HeaderMap, HeaderValue, IntoMiddleware, IntoResponse, IntoStatusCode, Json,
-    JsonStream, Layer, Method, Middleware, MiddlewareConfig, MiddlewareGroup, Next, NoContent, PendingStore, Redirect,
-    Request, RequestId, Response, Sender, StatusCode, Streamed, UploadedFile, client, header, layer, redirect, sse,
+    ClientGone, Created, HeaderMap, HeaderValue, IntoMiddleware, IntoResponse, IntoStatusCode, Json, JsonStream, Layer,
+    Method, Middleware, MiddlewareConfig, MiddlewareGroup, Next, NoContent, Redirect, Request, RequestId, Response,
+    Sender, StatusCode, Streamed, UploadedFile, header, layer, redirect,
 };
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+#[doc(inline)]
+pub use laravel_http::http::{Download, File, PendingStore, client, sse};
 #[doc(inline)]
 pub use laravel_http::validation::{Query, QueryInput};
 pub use laravel_rust_http_macros::middleware;

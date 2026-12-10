@@ -12,6 +12,7 @@
 - [Running migrations](#running-migrations)
 - [Queue workers and the scheduler](#queue-workers-and-the-scheduler)
 - [Deploying to Laravel Cloud](#deploying-to-laravel-cloud)
+- [Deploying to a Cloudflare Durable Object](#deploying-to-a-cloudflare-durable-object)
 
 <a name="introduction"></a>
 ## Introduction
@@ -204,3 +205,52 @@ Application logs, scheduled command output, and reported server errors stream to
 Cloud runs your [scheduled tasks](scheduling.md) too, with no cron entry to manage. Enable the **Scheduler** toggle on your environment's App cluster, as Cloud's [scheduled tasks guide](https://laravel.com/cloud/docs/scheduled-tasks) shows, and Cloud runs `schedule:run` every minute. When your environment runs several instances, mark tasks that should run only once with [`on_one_runner`](scheduling.md#running-on-one-runner), and set `CACHE_STORE` to a store every instance shares, such as `database`.
 
 To deploy your first application, [get started with Laravel Cloud](https://laravel.com/cloud).
+
+<a name="deploying-to-a-cloudflare-durable-object"></a>
+## Deploying to a Cloudflare Durable Object
+
+Add this fork to the consumer’s `Cargo.toml` and build it as a Worker with a SQLite-backed Durable Object.
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+laravel = { package = "laravel-rust", git = "https://github.com/dabernathy89/laravel-rust-framework", branch = "0.x", default-features = false, features = ["durable-object"] }
+worker = { version = "0.9", features = ["http"] }
+```
+
+Store a `laravel::Application` in the object's struct. Its constructor can reuse your route file and embedded migrations. Forward the object's `fetch` method to `self.app.fetch(request).await`.
+
+```rust
+let app = laravel::Application::from_durable_object(&state, &env, env!("CARGO_CRATE_NAME"), |app| {
+    app.routing().routes(routes);
+    app.migrations().add(migrations());
+}).expect("invalid Durable Object application configuration");
+```
+
+The outer Worker's fetch handler chooses an object with `env.durable_object("NOTEBOOKS")?.get_by_name(name)?` and forwards the request with `fetch_with_request(request).await`. Set the consumer's Wrangler configuration to match its exported class.
+
+```toml
+name = "notebooks"
+main = "build/index.js"
+compatibility_date = "2026-12-03"
+
+[vars]
+APP_URL = "https://notebooks.example.com"
+
+[build]
+command = "worker-build --release"
+
+[[durable_objects.bindings]]
+name = "NOTEBOOKS"
+class_name = "Notebook"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Notebook"]
+```
+
+Set `APP_URL` to the Worker's public URL. Install the `wasm32-unknown-unknown` Rust target and `worker-build` 0.9.0, then run `wrangler deploy` from the consumer's directory.
+
+Laravel runs pending migrations before serving the object's first request. Models and the query builder use that object's SQLite storage. Keep external I/O outside a database transaction. SQLite integer bindings and reads must fit the exact JavaScript integer range. Use `routing.routes` or `routing.api` on this host. Session-backed web routes, event listeners, queues, and console commands require the native host. [Cloudflare SQLite storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)

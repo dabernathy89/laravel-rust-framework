@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::db::Driver;
 
 /// An error returned by a database driver, pool, or row decoder.
@@ -127,11 +128,13 @@ impl DatabaseError {
     }
 
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn is_connection_refused(&self) -> bool {
         matches!(self, Self::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused)
     }
 
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn finished(&self) -> bool {
         match self {
             Self::Database(error) => !error.is_lost_connection(),
@@ -175,6 +178,7 @@ impl DatabaseError {
     }
 
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn is_retryable(&self, driver: Driver) -> bool {
         let Some(server) = self.as_server_error() else {
             return false;
@@ -189,6 +193,7 @@ impl DatabaseError {
     }
 
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn invalidates_transaction(&self, driver: Driver) -> bool {
         match driver {
             Driver::MySql | Driver::MariaDb => self
@@ -199,12 +204,14 @@ impl DatabaseError {
     }
 
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn aborts_transaction_scope(&self, driver: Driver) -> bool {
         matches!(driver, Driver::Postgres) && self.as_server_error().is_some()
     }
 
     #[cfg(any(feature = "database-postgres", feature = "database-mysql"))]
     #[must_use]
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub(crate) fn is_missing_database(&self, driver: Driver) -> bool {
         let Some(server) = self.as_server_error() else {
             return false;
@@ -261,7 +268,7 @@ pub(crate) fn classify_mysql(errno: u16, state: &str, message: &str) -> ErrorKin
     }
 }
 
-#[cfg(feature = "database-sqlite")]
+#[cfg(all(feature = "database-sqlite", not(all(target_arch = "wasm32", target_os = "unknown"))))]
 pub(crate) fn classify_sqlite(extended_code: i32) -> ErrorKind {
     match extended_code {
         1555 | 2067 | 2579 => ErrorKind::UniqueViolation,

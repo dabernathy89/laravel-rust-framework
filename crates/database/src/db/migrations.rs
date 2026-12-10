@@ -27,12 +27,15 @@
 //! ```
 
 #[doc(hidden)]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod database;
 #[cfg(any(feature = "database-postgres", feature = "database-mysql"))]
 mod missing_database;
 #[doc(hidden)]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod refresh;
 #[doc(hidden)]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod schema_dump;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -223,6 +226,7 @@ impl<'m> Migrator<'m> {
 
     /// Load a schema dump, which creates the `migrations` table and records the migrations it
     /// squashed, so drop the table first.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub async fn load_schema(&self, dump: &schema_dump::SchemaFile) -> Result<()> {
         if self.table_exists().await? {
             self.connection.schema().drop("migrations").await?;

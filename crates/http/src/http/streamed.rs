@@ -219,10 +219,17 @@ async fn run_producer<T>(produced: impl Future<Output = Result<()>>, failures: m
 /// Start a channel response's producer as its own task, in the request's context and span.
 pub(super) fn spawn_producer(producer: BoxFuture<'static, ()>) {
     let producer = producer.instrument(tracing::Span::current());
-    match Context::current() {
-        Some(context) => tokio::spawn(context.scope(producer)),
-        None => tokio::spawn(producer),
+    let context = Context::current();
+    let producer = async move {
+        match context {
+            Some(context) => context.scope(producer).await,
+            None => producer.await,
+        }
     };
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    tokio::spawn(producer);
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    worker::wasm_bindgen_futures::spawn_local(producer);
 }
 
 /// A JSON array sent as its items are made, such as the rows of a large query, so the items never
