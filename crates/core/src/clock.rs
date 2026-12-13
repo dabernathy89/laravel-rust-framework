@@ -36,8 +36,20 @@ pub fn now() -> ZonedDateTime {
     utc(Context::expect("laravel::now()").clock().now())
 }
 
+/// Read the host clock even when the application's test clock is frozen.
+pub fn wall_time() -> SystemTime {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        SystemTime::now()
+    }
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    {
+        Timestamp::now().try_into().expect("the host clock fits SystemTime")
+    }
+}
+
 pub fn system_now() -> SystemTime {
-    Context::current().map_or_else(SystemTime::now, |context| context.clock().now())
+    Context::current().map_or_else(wall_time, |context| context.clock().now())
 }
 
 /// [`system_now`] as a [`Timestamp`].
@@ -69,7 +81,7 @@ pub struct Clock {
 impl Clock {
     pub fn now(&self) -> SystemTime {
         match self.stopped_at.load(Ordering::Relaxed) {
-            0 => SystemTime::now(),
+            0 => wall_time(),
             stored => UNIX_EPOCH + Duration::from_nanos(stored - 1),
         }
     }
