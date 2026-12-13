@@ -3,6 +3,7 @@
 pub(crate) mod error;
 #[cfg(feature = "database-mysql")]
 pub(crate) mod mysql;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) mod options;
 #[cfg(feature = "database-postgres")]
 pub(crate) mod postgres;
@@ -18,14 +19,18 @@ use std::collections::HashMap;
 #[cfg(any(feature = "database-postgres", feature = "database-mysql"))]
 use std::hash::{Hash, Hasher};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use futures_util::future::BoxFuture;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use futures_util::stream::BoxStream;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::db::Value;
 #[cfg(any(feature = "database-postgres", feature = "database-mysql"))]
 use crate::numeric::Decimal;
 
 pub use self::error::{DatabaseError, ErrorKind, ServerError};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::options::DriverOptions;
 
 #[cfg(any(feature = "database-postgres", feature = "database-mysql"))]
@@ -45,6 +50,7 @@ pub(crate) struct DriverResult {
     pub last_insert_id: Option<LastInsertId>,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) type DriverResultSet = (Vec<DriverRow>, DriverResult);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -279,6 +285,7 @@ pub(crate) enum DriverRow {
 }
 
 /// A live physical connection to one enabled backend.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) enum DriverConn {
     #[cfg(feature = "database-postgres")]
     Postgres(postgres::PgConn),
@@ -288,6 +295,7 @@ pub(crate) enum DriverConn {
     Sqlite(sqlite::SqliteConn),
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl DriverConn {
     // Lifecycle methods (`connect`, `ping`, `close`, `execute_simple`) erase deep driver futures
     // (especially `mysql_async`) so `Connection::begin` and `Transaction` stay under rustc's default

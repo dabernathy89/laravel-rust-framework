@@ -1,31 +1,43 @@
-//! SQLite driver built on `rusqlite` with one dedicated worker thread per connection and
-//! `InterruptHandle` cancellation on future drop.
+//! Native connections run `rusqlite` on a dedicated worker thread and cancel work with an
+//! `InterruptHandle`. Native and hosted connections share parameter encoding and row decoding.
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
-use std::thread::JoinHandle;
-use std::time::Duration;
+use std::sync::Arc;
 
-use futures_util::stream::BoxStream;
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
-use rusqlite::types::{Value as SqliteParam, ValueRef};
-use rusqlite::{Connection, InterruptHandle, OpenFlags};
-use tokio::sync::oneshot;
 use uuid::Uuid;
 
-use crate::config::database::{SqliteJournalMode, SqliteOptions, SqliteSynchronous};
 use crate::db::Value;
 use crate::numeric::Decimal;
 
-use super::error::{DatabaseError, ErrorKind, ServerError, classify_sqlite};
-use super::{DriverResult, DriverRow, LastInsertId};
+use super::error::DatabaseError;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use {
+    super::error::{ErrorKind, ServerError, classify_sqlite},
+    super::{DriverResult, DriverRow, LastInsertId},
+    crate::config::database::{SqliteJournalMode, SqliteOptions, SqliteSynchronous},
+    futures_util::stream::BoxStream,
+    rusqlite::types::{Value as SqliteParam, ValueRef},
+    rusqlite::{Connection, InterruptHandle, OpenFlags},
+    std::sync::atomic::{AtomicBool, Ordering},
+    std::sync::mpsc,
+    std::thread::JoinHandle,
+    std::time::Duration,
+    tokio::sync::oneshot,
+};
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+type SqliteParam = SqliteCell;
+
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 const STREAM_BATCH_SIZE: usize = 64;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 type SqliteResultSet = (Vec<SqliteRow>, DriverResult);
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum Command {
     Ping {
         reply: oneshot::Sender<Result<(), DatabaseError>>,
@@ -75,6 +87,7 @@ enum Command {
     Close,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) struct SqliteConn {
     tx: Option<mpsc::Sender<Command>>,
     interrupt: Arc<InterruptHandle>,
@@ -82,11 +95,13 @@ pub(crate) struct SqliteConn {
     worker: Option<JoinHandle<()>>,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct CancelGuard<'a> {
     interrupt: &'a InterruptHandle,
     armed: bool,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl<'a> CancelGuard<'a> {
     const fn new(interrupt: &'a InterruptHandle) -> Self {
         Self { interrupt, armed: true }
@@ -97,6 +112,7 @@ impl<'a> CancelGuard<'a> {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for CancelGuard<'_> {
     fn drop(&mut self) {
         if self.armed {
@@ -105,6 +121,7 @@ impl Drop for CancelGuard<'_> {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl SqliteConn {
     pub(crate) async fn connect(
         options: &SqliteOptions,
@@ -372,6 +389,7 @@ impl SqliteConn {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for SqliteConn {
     fn drop(&mut self) {
         if let Some(tx) = self.tx.take() {
@@ -380,6 +398,7 @@ impl Drop for SqliteConn {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn open_sqlite(options: &SqliteOptions) -> Result<Connection, DatabaseError> {
     let mut flags = OpenFlags::SQLITE_OPEN_NO_MUTEX;
     if options.read_only {
@@ -438,6 +457,7 @@ fn open_sqlite(options: &SqliteOptions) -> Result<Connection, DatabaseError> {
     Ok(conn)
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn worker_loop(conn: Connection, rx: &mpsc::Receiver<Command>) {
     while let Ok(command) = rx.recv() {
         match command {
@@ -514,10 +534,12 @@ fn worker_loop(conn: Connection, rx: &mpsc::Receiver<Command>) {
     drop(conn);
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn row_columns(row: &rusqlite::Row<'_>) -> Arc<[String]> {
     Arc::from(row.as_ref().column_names().map(str::to_owned).collect::<Vec<_>>())
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn with_stmt<T>(
     conn: &Connection,
     sql: &str,
@@ -533,6 +555,7 @@ fn with_stmt<T>(
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn read_rows_from_stmt(
     stmt: &mut rusqlite::Statement<'_>,
     params: &[SqliteParam],
@@ -550,6 +573,7 @@ fn read_rows_from_stmt(
     Ok(out)
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_query_all(
     conn: &Connection,
     sql: &str,
@@ -559,6 +583,7 @@ fn run_query_all(
     with_stmt(conn, sql, persistent, |stmt| read_rows_from_stmt(stmt, params))
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_query_one(
     conn: &Connection,
     sql: &str,
@@ -576,6 +601,7 @@ fn run_query_one(
     })
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_execute(
     conn: &Connection,
     sql: &str,
@@ -597,6 +623,7 @@ fn run_execute(
     })
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_result_sets(
     conn: &Connection,
     sql: &str,
@@ -629,6 +656,7 @@ fn run_result_sets(
     Ok(sets)
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_returning(
     conn: &Connection,
     sql: &str,
@@ -656,6 +684,7 @@ fn run_returning(
     Ok((out, modified))
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn run_stream(
     conn: &Connection,
     sql: &str,
@@ -713,6 +742,7 @@ fn run_stream(
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn extract_row(row: &rusqlite::Row<'_>, columns: Arc<[String]>) -> Result<SqliteRow, DatabaseError> {
     let mut values = Vec::with_capacity(columns.len());
     for index in 0..columns.len() {
@@ -728,6 +758,7 @@ fn extract_row(row: &rusqlite::Row<'_>, columns: Arc<[String]>) -> Result<Sqlite
     Ok(SqliteRow { columns, values })
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn map_rusqlite_error(error: rusqlite::Error) -> DatabaseError {
     match error {
         rusqlite::Error::SqliteFailure(ffi_err, message) => {
@@ -753,7 +784,7 @@ fn map_rusqlite_error(error: rusqlite::Error) -> DatabaseError {
     }
 }
 
-fn encode_params(params: &[Value<'static>], time_precision: u8) -> Result<Vec<SqliteParam>, DatabaseError> {
+pub(crate) fn encode_params(params: &[Value<'static>], time_precision: u8) -> Result<Vec<SqliteParam>, DatabaseError> {
     let mut out = Vec::with_capacity(params.len());
     for value in params {
         if value.is_null() {
@@ -801,7 +832,7 @@ fn encode_params(params: &[Value<'static>], time_precision: u8) -> Result<Vec<Sq
 }
 
 #[derive(Clone, Debug)]
-pub(crate) enum SqliteCell {
+pub enum SqliteCell {
     Null,
     Integer(i64),
     Real(f64),
@@ -811,8 +842,8 @@ pub(crate) enum SqliteCell {
 
 #[derive(Clone)]
 pub(crate) struct SqliteRow {
-    columns: Arc<[String]>,
-    values: Vec<SqliteCell>,
+    pub(crate) columns: Arc<[String]>,
+    pub(crate) values: Vec<SqliteCell>,
 }
 
 impl fmt::Debug for SqliteRow {

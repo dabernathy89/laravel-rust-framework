@@ -4,7 +4,9 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::sync::Arc;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
 
 use futures_util::TryStreamExt as _;
@@ -12,21 +14,33 @@ use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use tracing::Instrument as _;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::context::Internals as _;
 use crate::error::ErrorInternals as _;
 use crate::{Error, Result};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use super::driver::DriverConn;
 #[cfg(any(feature = "database-mysql", feature = "database-sqlite"))]
 use super::driver::LastInsertId;
-use super::driver::{DatabaseError, DriverConn, DriverResult};
+use super::driver::{DatabaseError, DriverResult};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::pools::Lease;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::routing::RoutingState;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::transaction::{Holder, Locked, Pinned};
 use super::{Binding, Connection, Decode, Driver, Entry, FromRow, QueryInfo, Row, SqlSafeStr, SqlStr, Value};
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+mod hosted;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use hosted::run_query;
 
 pub(super) enum Source<'c> {
     Connection(Connection),
     Transaction {
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         pinned: Pinned,
         entry: Arc<Entry>,
         /// Whether the query joined the transaction instead of going through `tx`.
@@ -35,11 +49,13 @@ pub(super) enum Source<'c> {
     },
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum Session {
     Pooled(Lease),
     Transaction(Locked),
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 enum CursorExecution {
     Streaming(Session),
     Declared(Declared),
@@ -52,7 +68,11 @@ enum QueryOp {
     ResultSets,
     Statement,
     Unprepared,
-    Returning { insert: bool, limit: usize },
+    #[cfg_attr(all(target_arch = "wasm32", target_os = "unknown"), allow(dead_code))]
+    Returning {
+        insert: bool,
+        limit: usize,
+    },
     Update,
 }
 
@@ -60,9 +80,14 @@ enum QueryOutput {
     Rows(Vec<Row>),
     ColumnNames(Vec<String>),
     Row(Option<Row>),
+    #[cfg_attr(all(target_arch = "wasm32", target_os = "unknown"), allow(dead_code))]
     ResultSets(Vec<ResultSet>),
     Result(QueryResult),
-    Returning { rows: Vec<Row>, modified: bool },
+    #[cfg_attr(all(target_arch = "wasm32", target_os = "unknown"), allow(dead_code))]
+    Returning {
+        rows: Vec<Row>,
+        modified: bool,
+    },
     Affected(u64),
 }
 
@@ -74,10 +99,12 @@ impl QueryOp {
         )
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     const fn marks_write_before(&self) -> bool {
         matches!(self, Self::Statement | Self::Returning { insert: true, .. })
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     fn marks_write_after(&self, output: &QueryOutput) -> Option<bool> {
         match (self, output) {
             (Self::Unprepared, _) => Some(true),
@@ -87,6 +114,7 @@ impl QueryOp {
         }
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     async fn execute(
         &self,
         conn: &mut DriverConn,
@@ -139,6 +167,7 @@ impl QueryOp {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Session {
     const fn in_transaction(&self) -> bool {
         match self {
@@ -182,6 +211,7 @@ impl Source<'_> {
         }
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     fn resolve(&mut self, sql: &str) -> Result<()> {
         if let Self::Connection(connection) = self
             && let Some(joined) = connection.joined(Some(sql))?
@@ -201,6 +231,7 @@ impl Source<'_> {
         matches!(self, Self::Transaction { joined: true, .. })
     }
 
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     async fn acquire(self, read: bool, force_write: bool) -> Result<(Session, Option<Arc<RoutingState>>)> {
         match self {
             Self::Connection(connection) => {
@@ -788,6 +819,7 @@ impl<'c> Query<'c> {
     /// Inside a transaction on PostgreSQL, this declares a server-side cursor fetching 1000 rows at
     /// a time so other queries in the transaction can run between batches. On MySQL and SQLite, the
     /// cursor holds the transaction connection until it finishes or drops.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub fn cursor(self) -> BoxStream<'c, Result<Row>> {
         let ready = match self.0 {
             QueryState::Ready(ready) => *ready,
@@ -963,8 +995,13 @@ fn start(ready: &mut ReadyQuery<'_>, read: bool) -> Result<(QueryInfo, Arc<Entry
         elapsed: crate::time::ExactDuration::default(),
         location: ready.location,
     };
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     ready.source.resolve(&info.sql).map_err(|error| info.locate(error))?;
     info.joined_transaction = ready.source.joined();
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    if let Source::Connection(ref conn) = ready.source {
+        info.joined_transaction = conn.in_transaction();
+    }
     entry.before_query(&info)?;
     let params = std::mem::replace(&mut ready.params, Ok(Vec::new()))
         .map_err(|error| info.error(DatabaseError::Encode(error)))?;
@@ -994,6 +1031,7 @@ fn validate_params(driver: Driver, params: &[Value<'static>]) -> std::result::Re
     Ok(())
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput> {
     let read = op.is_read();
     let (mut info, entry, params) = start(&mut ready, read)?;
@@ -1049,17 +1087,20 @@ async fn run_query(mut ready: ReadyQuery<'_>, op: QueryOp) -> Result<QueryOutput
     Ok(value)
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn pooled_error(info: &QueryInfo, error: DatabaseError) -> crate::Error {
     let in_transaction = super::callbacks::current().is_some();
     explain_busy(info.driver, info.error(error), Waiting::Pooled { in_transaction })
 }
 
 #[derive(Clone, Copy)]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) enum Waiting {
     Pooled { in_transaction: bool },
     Transaction,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting) -> crate::Error {
     let retryable = error
         .downcast_ref::<DatabaseError>()
@@ -1097,11 +1138,14 @@ pub(super) fn explain_busy(driver: Driver, error: crate::Error, waiting: Waiting
 }
 
 /// Rows a PostgreSQL server-side cursor fetches at a time inside a transaction.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 const CURSOR_BATCH: usize = 1000;
 
 /// Numbers server-side cursors, whose names must be unique within a transaction.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 static CURSORS: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 async fn declare(
     locked: &mut Locked,
     sql: &str,
@@ -1143,12 +1187,14 @@ async fn declare(
         .await
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 struct Declared {
     name: String,
     pinned: Pinned,
     open: bool,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Declared {
     async fn run<T>(
         &self,
@@ -1164,6 +1210,7 @@ impl Declared {
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl Drop for Declared {
     fn drop(&mut self) {
         if self.open {
