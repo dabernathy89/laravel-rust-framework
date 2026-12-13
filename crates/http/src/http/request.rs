@@ -1,10 +1,10 @@
 use std::error::Error as StdError;
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 
 use axum::body::Body;
-use axum::extract::{ConnectInfo, FromRequest, OriginalUri};
+use axum::extract::{FromRequest, OriginalUri};
 use bytes::Bytes;
 use http::request::Parts;
 use http::{HeaderMap, Method, StatusCode, Uri, header};
@@ -178,11 +178,7 @@ pub(crate) fn client_ip(extensions: &http::Extensions) -> IpAddr {
     extensions
         .get::<TrustedClient>()
         .map(|client| client.0)
-        .or_else(|| {
-            extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|info| info.0.ip().to_canonical())
-        })
+        .or_else(|| super::middleware::peer(extensions))
         .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
 }
 
@@ -889,6 +885,7 @@ impl Request {
     }
 
     /// A body input value by its dot-notation path.
+    #[cfg(any(test, not(all(target_arch = "wasm32", target_os = "unknown"))))]
     pub(crate) fn input(&self, path: &str) -> Option<&InputValue> {
         input::get_input(self.input_tree(), path)
     }
@@ -1066,9 +1063,18 @@ pub(crate) async fn within_body_timeout<T>(
         return read.await;
     }
 
-    tokio::time::timeout(timeout, read)
-        .await
-        .unwrap_or_else(|_| Err(body_timed_out()))
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        tokio::time::timeout(timeout, read)
+            .await
+            .unwrap_or_else(|_| Err(body_timed_out()))
+    }
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    tokio::select! {
+        biased;
+        result = read => result,
+        () = super::middleware::limits::sleep(timeout) => Err(body_timed_out()),
+    }
 }
 
 fn is_param(key: &str, name: &str) -> bool {

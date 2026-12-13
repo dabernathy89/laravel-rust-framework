@@ -2825,6 +2825,7 @@ dependencies = [
  "ulid",
  "url",
  "uuid",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

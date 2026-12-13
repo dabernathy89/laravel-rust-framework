@@ -1,6 +1,8 @@
 //! The items behind `laravel::http`. The `laravel-rust` package re-exports them and documents the module.
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod download;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) mod file;
 pub(crate) mod flash;
 pub(crate) mod html;
@@ -18,7 +20,9 @@ pub mod request_id;
 mod response;
 #[doc(hidden)]
 pub mod response_headers;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod sse;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use laravel_client::http::client;
 pub(crate) use laravel_core::http::status;
 mod streamed;
@@ -27,7 +31,9 @@ pub(crate) mod upload;
 
 pub use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::download::Download;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use self::file::File;
 pub use self::into_response::IntoResponse;
 pub use self::json::Json;
@@ -47,7 +53,9 @@ pub use self::response::Response;
 pub use self::status::IntoStatusCode;
 pub use self::streamed::{ClientGone, JsonStream, Sender, Streamed};
 pub use self::success::{Created, NoContent};
-pub use self::upload::{PendingStore, UploadedFile};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub use self::upload::PendingStore;
+pub use self::upload::UploadedFile;
 #[doc(inline)]
 pub use crate::__redirect as redirect;
 /// Turn an async function into middleware.
