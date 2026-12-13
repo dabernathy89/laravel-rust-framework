@@ -82,56 +82,89 @@ extern crate self as laravel;
 ))]
 compile_error!("enable a database driver feature: `database-sqlite`, `database-postgres` or `database-mysql`");
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(feature = "database-sqlite")))]
+compile_error!("enable database-sqlite when building Laravel for WebAssembly");
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", feature = "database-sqlite"))]
+#[path = "foundation/hosted.rs"]
+pub mod foundation;
+
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod auth;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod broadcast;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cache;
 pub mod config;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod console;
 pub mod container;
 pub mod context;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cookie;
 pub mod crypt;
 #[cfg(feature = "database")]
 pub mod db;
 pub mod embed;
 pub mod errors;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod event;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod feature;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod foundation;
 pub mod hash;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod head;
 pub mod http;
 #[cfg(feature = "inertia")]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod inertia;
 pub mod lottery;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod mail;
 #[cfg(feature = "database")]
 pub mod model;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod notification;
 pub mod numeric;
 pub mod pagination;
 pub mod prelude;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod process;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod queue;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod rate_limit;
 #[cfg(feature = "redis")]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod redis;
 pub mod routing;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod schedule;
 #[cfg(feature = "search")]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod search;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod session;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod slack;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod sms;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod storage;
 pub mod str;
 pub mod stream;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod task;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod testing;
 pub mod time;
 pub mod url;
 pub mod validation;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod view;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod workflow;
 
 #[cfg(test)]
@@ -152,7 +185,10 @@ pub use laravel_core::{
 #[doc(hidden)]
 pub use laravel_database::{__column_names, __db_values, __model_joined};
 #[doc(hidden)]
-pub use laravel_http::{__invalid, __view_data};
+pub use laravel_http::__invalid;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+#[doc(hidden)]
+pub use laravel_http::__view_data;
 /// Embed a directory's files in the binary as an [`Embedded`](embed::Embedded).
 ///
 /// The path is relative to the crate's `Cargo.toml`, as in `laravel::embed!("resources/views")`.
@@ -264,6 +300,7 @@ pub use laravel_rust_http_macros::query;
 ///
 /// Importing `laravel::notification` brings in both this attribute and the module. The
 /// [`notification`](mod@notification) module documents the methods a notification may define.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use laravel_rust_queue_macros::notification;
 
 /// Derive support for a fieldless enum as a model column, a form field, and a query value.
@@ -374,6 +411,7 @@ macro_rules! __database {
 }
 
 pub use crate::foundation::Application;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use crate::view::view;
 /// Remember an async function's result for the rest of the [context](crate::context::Context),
 /// keyed by its arguments.
