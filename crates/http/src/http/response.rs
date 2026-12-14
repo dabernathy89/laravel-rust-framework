@@ -6,6 +6,7 @@ use axum::response::IntoResponse;
 use http::{HeaderMap, HeaderName, header};
 use serde::Serialize;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use super::file::PendingFile;
 use super::flash::Flash;
 use super::response_headers::{HeaderTarget, header_methods};
@@ -104,6 +105,7 @@ impl Response {
             parts.headers.remove(name);
         }
         super::response_headers::apply(&mut parts.headers, &replacement_parts.headers);
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         parts.extensions.remove::<PendingFile>();
         parts.extensions.extend(replacement_parts.extensions);
 

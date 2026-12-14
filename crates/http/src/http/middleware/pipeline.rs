@@ -392,9 +392,12 @@ impl fmt::Debug for ChainService {
 
 pub struct ChainFuture(ChainFutureInner);
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "Direct is the hot path and avoids boxing RouteFuture"
+#[cfg_attr(
+    not(all(target_arch = "wasm32", target_os = "unknown")),
+    expect(
+        clippy::large_enum_variant,
+        reason = "Direct is the hot path and avoids boxing RouteFuture"
+    )
 )]
 enum ChainFutureInner {
     Immediate(Option<axum::response::Response>),
@@ -1118,6 +1121,7 @@ impl MiddlewareConfig {
     }
 
     /// Configure the `web` group, which runs on routes that use sessions, cookies, and pages.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     pub fn web(&mut self, configure: impl FnOnce(&mut MiddlewareGroup)) -> &mut Self {
         configure(&mut self.web);
         self

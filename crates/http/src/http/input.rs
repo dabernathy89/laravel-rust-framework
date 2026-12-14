@@ -1908,6 +1908,7 @@ fn insert_field(
     }
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn get<'a>(input: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
     let mut segments = path.split('.');
     let mut value = input.get(segments.next()?)?;
@@ -1923,6 +1924,7 @@ pub fn get<'a>(input: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
     Some(value)
 }
 
+#[cfg(any(test, not(all(target_arch = "wasm32", target_os = "unknown"))))]
 pub(crate) fn get_input<'a>(input: &'a InputObject, path: &str) -> Option<&'a InputValue> {
     let mut segments = path.split('.');
     let value = input.get(segments.next()?)?;

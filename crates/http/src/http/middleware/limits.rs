@@ -362,10 +362,30 @@ pub struct EnforceService<S> {
     inner: S,
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use tokio::time::sleep;
+
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+type Sleep = tokio::time::Sleep;
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+type Sleep = dyn Future<Output = ()> + Send;
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[derive(Debug)]
+pub struct Timer(pub fn(Duration) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>>);
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(crate) async fn sleep(after: Duration) {
+    use crate::context::{Context, Internals as _};
+    let sleep = Context::expect("request timeout").part::<Timer>().0;
+    sleep(after).await;
+}
+
 pub struct EnforceFuture<F> {
     fut: F,
     after: Option<Duration>,
-    sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+    sleep: Option<std::pin::Pin<Box<Sleep>>>,
 }
 
 impl<F> fmt::Debug for EnforceFuture<F> {
@@ -387,7 +407,7 @@ where
             std::task::Poll::Ready(response) => std::task::Poll::Ready(response),
             std::task::Poll::Pending => {
                 if let Some(after) = this.after {
-                    let sleep = this.sleep.get_or_insert_with(|| Box::pin(tokio::time::sleep(after)));
+                    let sleep = this.sleep.get_or_insert_with(|| Box::pin(sleep(after)));
                     if sleep.as_mut().poll(cx).is_ready() {
                         return std::task::Poll::Ready(Ok(Error::new(503, TimedOut { after }).into_response()));
                     }

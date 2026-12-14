@@ -29,6 +29,7 @@
 //!
 //! See [Encryption](https://github.com/laravel/rust-framework/blob/0.x/docs/encryption.md).
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use laravel_database::crypt::*;
 #[cfg(feature = "database")]
 #[doc(hidden)]

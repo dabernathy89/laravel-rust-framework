@@ -18,8 +18,11 @@ use serde_json::{Value, json};
 use self::report::PendingError;
 use crate::error::{Error, ErrorInternals as _};
 use crate::http::{IntoStatusCode, Request, StatusCode};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::rate_limit::TooManyAttempts;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::rate_limit::TooManyAttemptsInternals as _;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::session::TokenMismatch;
 
 #[cfg(feature = "inertia")]
@@ -125,7 +128,7 @@ pub struct Errors {
 impl Errors {
     /// The handler without the framework's own renderers, which [`Default`] adds.
     pub(crate) fn bare() -> Self {
-        let mut errors = Self {
+        let errors = Self {
             statuses: Vec::new(),
             renderers: Vec::new(),
             reporters: Vec::new(),
@@ -134,6 +137,9 @@ impl Errors {
             dont_flash: Vec::new(),
             capture_backtraces: false,
         };
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        let mut errors = errors;
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         errors.respond(|mut response, error, _request| {
             if let Some(limited) = error.downcast_ref::<TooManyAttempts>() {
                 append_missing(&limited.headers(), response.headers_mut(), &[]);
@@ -486,10 +492,11 @@ impl ErrorHandler {
             return (pages.0)(status, &message);
         }
 
-        error_view(status, &message).map_or_else(
-            || (status, Html(page::simple(status, &message))).into_response(),
-            |page| crate::http::IntoResponse::into_response((status, page)).into_http(),
-        )
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        if let Some(page) = error_view(status, &message) {
+            return crate::http::IntoResponse::into_response((status, page)).into_http();
+        }
+        (status, Html(page::simple(status, &message))).into_response()
     }
 }
 
@@ -510,6 +517,7 @@ fn origin(error: &Error) -> Option<(&str, u32)> {
     Some((&location.file, location.line))
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 fn error_view(status: StatusCode, message: &str) -> Option<crate::view::Html> {
     crate::context::Context::current()?;
 

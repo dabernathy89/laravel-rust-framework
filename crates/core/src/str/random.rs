@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use super::Ulid;
 use uuid::Uuid;
 
@@ -140,9 +138,7 @@ pub fn ulid() -> Ulid {
 }
 
 fn milliseconds() -> u64 {
-    let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-
-    u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX)
+    u64::try_from(jiff::Timestamp::now().as_millisecond()).unwrap_or_default()
 }
 
 fn bytes<const N: usize>() -> [u8; N] {

@@ -33,28 +33,37 @@
 //! [`default_connection`] and [`connection`] return a [`Connection`], which works with every
 //! enabled driver.
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod commands;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod provider;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 mod seed;
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub use laravel_database::db::hosted;
 pub(crate) use laravel_database::db::*;
 #[doc(hidden)]
 pub use laravel_database::db::{
-    __DeserializeOwned, __Migration, __Seeder, __Serialize, __Step, __StepFuture, __decode_enum,
-    __query_default_connection, __seed, Seeders, values,
+    __DeserializeOwned, __Migration, __Serialize, __Step, __StepFuture, __decode_enum, __query_default_connection,
+    values,
 };
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+#[doc(hidden)]
+pub use laravel_database::db::{__Seeder, __seed, Seeders};
 #[doc(inline)]
 pub use laravel_database::db::{
     AfterCommitError, AssertSqlSafe, Binding, Builder, ColumnIndex, Condition, Connection, DatabaseError,
     DatabaseManager, Decode, Direction, Driver, Embed, EncodedJson, ErrorKind, Expr, FromRow, InOrderOfColumn,
     IntoColumn, IntoCondition, IntoExpr, IntoList, IntoRows, IntoSelections, IntoUpdates, Json, JsonElement, Literal,
     Migrations, MultipleRecordsFound, Nullable, Order, OrderColumn, Query, QueryError, QueryInfo, QueryResult, Raw,
-    RecordNotFound, ResultSet, Row, SchemaDumps, Search, Selection, ServerError, Source, Sql, SqlSafeStr, SqlStr,
-    Transaction, Value, Values, Vector, after_commit, all, any, any_present, begin, col, connection,
-    default_connection, excluded, exists, expr, in_transaction, is_check_violation, is_foreign_key_violation,
-    is_lost_connection, is_unique_violation, listen, manager, migrate, query, random, raw, schema, search, seeder, sub,
-    table, transaction, transaction_with_attempts, union, union_all, using_connection, vector,
+    RecordNotFound, ResultSet, Row, Search, Selection, ServerError, Source, Sql, SqlSafeStr, SqlStr, Transaction,
+    Value, Values, Vector, after_commit, all, any, any_present, col, connection, default_connection, excluded, exists,
+    expr, in_transaction, is_check_violation, is_foreign_key_violation, is_lost_connection, is_unique_violation,
+    listen, manager, migrate, query, random, raw, schema, search, sub, table, transaction, union, union_all, vector,
 };
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub use laravel_database::db::{SchemaDumps, begin, seeder, transaction_with_attempts, using_connection};
 /// A struct whose fields are columns of a model's table, re-exported here beside its derive.
 #[doc(inline)]
 pub use laravel_database::model::Embed;
@@ -130,8 +139,12 @@ pub use laravel_rust_database_macros::migrations;
 /// `build.rs` print `cargo::rerun-if-changed=database/schema`, as the
 /// [migrations guide](https://github.com/laravel/rust-framework/blob/0.x/docs/migrations.md#squashing-migrations)
 /// shows.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use laravel_rust_database_macros::schema;
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::commands::register as register_commands;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::provider::DatabaseServiceProvider;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub(crate) use self::seed::register as register_seed_command;
